@@ -149,7 +149,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   fieldError: {
-    borderColor: 'rgba(251, 113, 133, 0.6)',
+    borderColor: colors.danger,
   },
   leftIcon: {
     marginRight: 10,

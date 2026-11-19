@@ -69,7 +69,7 @@ export function PitchDeviationChart({
     >
       <Svg height={height} width={chartWidth}>
         <Rect
-          fill="rgba(52, 211, 153, 0.12)"
+          fill={colors.successSoft}
           height={Math.max(0, bandBottom - bandTop)}
           rx={4}
           width={innerWidth}
@@ -83,7 +83,7 @@ export function PitchDeviationChart({
           return (
             <G key={step}>
               <Line
-                stroke={step === 0 ? 'rgba(148, 163, 255, 0.32)' : 'rgba(148, 163, 255, 0.12)'}
+                stroke={step === 0 ? colors.borderStrong : colors.border}
                 strokeDasharray={step === 0 ? undefined : '3 5'}
                 strokeWidth={1}
                 x1={PADDING.left}
@@ -107,7 +107,7 @@ export function PitchDeviationChart({
         <Polyline
           fill="none"
           points={polyline}
-          stroke={colors.accent}
+          stroke={colors.info}
           strokeLinejoin="round"
           strokeWidth={1.8}
         />
@@ -116,7 +116,7 @@ export function PitchDeviationChart({
           <Circle
             cx={xFor(point.time)}
             cy={yFor(point.cents)}
-            fill={Math.abs(point.cents) <= IN_TUNE_CENTS ? colors.success : colors.accent}
+            fill={Math.abs(point.cents) <= IN_TUNE_CENTS ? colors.success : colors.primary}
             key={`${point.time}-${index}`}
             r={2.3}
           />
@@ -147,7 +147,7 @@ export function PitchDeviationChart({
         <AppText color={colors.textMuted} variant="caption">
           Dentro de ±{IN_TUNE_CENTS} ¢
         </AppText>
-        <View style={[styles.legendDot, { backgroundColor: colors.accent }]} />
+        <View style={[styles.legendDot, { backgroundColor: colors.primary }]} />
         <AppText color={colors.textMuted} variant="caption">
           Desviación audible
         </AppText>

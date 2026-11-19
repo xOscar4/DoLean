@@ -66,7 +66,7 @@ export function RegisterForm() {
 
         <Button
           fullWidth
-          icon={<LogIn color={colors.white} size={18} />}
+          icon={<LogIn color={colors.onPrimary} size={18} />}
           label="Ir a iniciar sesión"
           onPress={() => router.replace('/login')}
           size="lg"
@@ -150,7 +150,7 @@ export function RegisterForm() {
 
       <Button
         fullWidth
-        icon={<Sparkles color={colors.white} size={18} />}
+        icon={<Sparkles color={colors.onPrimary} size={18} />}
         label="Crear cuenta"
         loading={isSubmitting}
         onPress={() => {
@@ -178,7 +178,7 @@ const styles = StyleSheet.create({
   successIconWrap: {
     alignItems: 'center',
     backgroundColor: colors.successSoft,
-    borderColor: 'rgba(52, 211, 153, 0.28)',
+    borderColor: colors.successBorder,
     borderRadius: 44,
     borderWidth: 1,
     height: 80,

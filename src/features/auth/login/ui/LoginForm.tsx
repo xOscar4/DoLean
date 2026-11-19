@@ -99,7 +99,7 @@ export function LoginForm() {
 
       <Button
         fullWidth
-        icon={<ArrowRight color={colors.white} size={18} />}
+        icon={<ArrowRight color={colors.onPrimary} size={18} />}
         label="Iniciar sesión"
         loading={isSubmitting}
         onPress={() => {

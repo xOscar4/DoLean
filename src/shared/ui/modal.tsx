@@ -196,7 +196,7 @@ const styles = StyleSheet.create({
   },
   handle: {
     alignSelf: 'center',
-    backgroundColor: 'rgba(148, 163, 255, 0.24)',
+    backgroundColor: colors.borderStrong,
     borderRadius: 2,
     height: 4,
     marginBottom: 14,
@@ -219,7 +219,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: colors.surfaceMuted,
     borderColor: colors.border,
-    borderRadius: radii.pill,
+    borderRadius: radii.md,
     borderWidth: 1,
     height: 36,
     justifyContent: 'center',

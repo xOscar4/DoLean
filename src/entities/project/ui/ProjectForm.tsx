@@ -84,7 +84,7 @@ export function ProjectForm({
 
       <Button
         fullWidth
-        icon={loading ? undefined : <Check color={colors.white} size={18} />}
+        icon={loading ? undefined : <Check color={colors.onPrimary} size={18} />}
         label={submitLabel}
         loading={loading}
         onPress={() => {

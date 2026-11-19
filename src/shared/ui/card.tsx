@@ -26,17 +26,17 @@ const styles = StyleSheet.create({
   },
   soft: {
     backgroundColor: colors.surfaceMuted,
-    borderColor: 'rgba(148, 163, 255, 0.08)',
+    borderColor: colors.border,
   },
   highlight: {
     backgroundColor: colors.primarySoft,
     borderColor: colors.borderStrong,
   },
   glass: {
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: colors.glass,
     borderColor: colors.glassBorder,
   },
   padded: {
-    padding: 18,
+    padding: 16,
   },
 });

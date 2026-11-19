@@ -112,7 +112,7 @@ export function PianoRollChart({
           return (
             <G key={midi}>
               <Line
-                stroke="rgba(148, 163, 255, 0.16)"
+                stroke={colors.border}
                 strokeWidth={1}
                 x1={PADDING.left}
                 x2={chartWidth - PADDING.right}

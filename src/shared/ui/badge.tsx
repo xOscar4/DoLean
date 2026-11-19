@@ -18,7 +18,7 @@ const surfaceByTone: Record<BadgeTone, string> = {
   accent: colors.accentSoft,
   success: colors.successSoft,
   danger: colors.dangerSoft,
-  neutral: 'rgba(148, 163, 255, 0.1)',
+  neutral: colors.glass,
 };
 
 const textByTone: Record<BadgeTone, string> = {
@@ -44,7 +44,7 @@ const styles = StyleSheet.create({
   base: {
     alignItems: 'center',
     alignSelf: 'flex-start',
-    borderRadius: radii.pill,
+    borderRadius: radii.sm,
     flexDirection: 'row',
     gap: 5,
     paddingHorizontal: 10,

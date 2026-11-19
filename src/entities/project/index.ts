@@ -8,11 +8,15 @@ export {
 } from './api';
 export { USE_MOCK_PROJECTS } from './config/project-source.config';
 export {
+  getLastProjectId,
   projectFormSchema,
   projectKeys,
+  saveLastProjectId,
+  useLastProjectId,
   useProjectQuery,
   useProjectsQuery,
   type CreateProjectInput,
+  type LastProjectPreferences,
   type Project,
   type ProjectFormValues,
   type UpdateProjectInput,

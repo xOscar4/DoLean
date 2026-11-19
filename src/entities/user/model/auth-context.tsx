@@ -17,7 +17,7 @@ import {
   refreshSession,
   setTokens,
 } from '@/shared/api';
-import { onSessionExpired } from '@/shared/lib';
+import { beginSession, endSession, onSessionExpired } from '@/shared/lib';
 
 import { loginRequest, logoutRequest, registerRequest } from '../api';
 import { getStoredUser, removeStoredUser, saveStoredUser } from './user-snapshot';
@@ -46,7 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const tokens = await getTokens();
 
       if (!tokens) {
-        await removeStoredUser();
+        await Promise.allSettled([removeStoredUser(), endSession()]);
         if (active) {
           setUser(null);
           setStatus('unauthenticated');
@@ -70,7 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       if (!sessionUsable) {
-        await removeStoredUser();
+        await Promise.allSettled([removeStoredUser(), endSession()]);
         setUser(null);
         setStatus('unauthenticated');
         return;
@@ -81,12 +81,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
 
+      beginSession();
       setUser(storedUser ?? { email: '' });
       setStatus('authenticated');
     };
 
     restoreSession().catch(async () => {
-      await removeStoredUser();
+      await Promise.allSettled([removeStoredUser(), endSession()]);
       if (active) {
         setUser(null);
         setStatus('unauthenticated');
@@ -101,14 +102,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     return onSessionExpired(() => {
       queryClient.clear();
-      void removeStoredUser();
       setUser(null);
       setStatus('unauthenticated');
+      void Promise.allSettled([endSession(), clearTokens(), removeStoredUser()]);
     });
   }, [queryClient]);
 
   const signIn = useCallback(async (email: string, password: string) => {
     const tokens = await loginRequest({ email, password });
+    beginSession();
     await setTokens(buildTokenBundle(tokens));
 
     const nextUser: AuthUser = { email: email.trim().toLowerCase() };
@@ -135,7 +137,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
     setStatus('unauthenticated');
 
-    await Promise.allSettled([clearTokens(), removeStoredUser()]);
+    await Promise.allSettled([endSession(), clearTokens(), removeStoredUser()]);
 
     if (tokens?.refreshToken) {
       try {

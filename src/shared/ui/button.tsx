@@ -45,7 +45,7 @@ const paddingBySize: Record<ButtonSize, number> = {
 };
 
 const textColorByVariant: Record<ButtonVariant, string> = {
-  primary: colors.white,
+  primary: colors.onPrimary,
   secondary: colors.text,
   ghost: colors.textSecondary,
   danger: colors.danger,
@@ -136,7 +136,7 @@ export function Button({
 const styles = StyleSheet.create({
   base: {
     alignItems: 'center',
-    borderRadius: radii.pill,
+    borderRadius: radii.md,
     borderWidth: 1,
     borderColor: 'transparent',
     flexDirection: 'row',
@@ -165,7 +165,7 @@ const styles = StyleSheet.create({
   },
   danger: {
     backgroundColor: colors.dangerSoft,
-    borderColor: 'rgba(251, 113, 133, 0.28)',
+    borderColor: colors.dangerBorder,
   },
   glass: {
     backgroundColor: colors.glass,

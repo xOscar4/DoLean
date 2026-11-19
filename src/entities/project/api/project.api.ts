@@ -33,7 +33,8 @@ function unwrapList(data: ProjectDto[] | ProjectListEnvelope): ProjectDto[] {
 export async function fetchProjects(signal?: AbortSignal): Promise<Project[]> {
   const { data } = await apiClient.get<ProjectDto[] | ProjectListEnvelope>(
     endpoints.projects.list,
-    { signal },
+    // El backend pagina con limit=20 por defecto; pedimos el máximo permitido (100).
+    { params: { limit: 100 }, signal },
   );
 
   return unwrapList(data).map(mapProject);

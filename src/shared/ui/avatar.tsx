@@ -27,7 +27,7 @@ export function Avatar({ value, size = 44, style }: AvatarProps) {
       ]}
     >
       <AppText
-        color={colors.white}
+        color={colors.onPrimary}
         style={{ fontSize: Math.max(12, size * 0.32), fontWeight: '700' }}
       >
         {initials}
@@ -39,7 +39,7 @@ export function Avatar({ value, size = 44, style }: AvatarProps) {
 const styles = StyleSheet.create({
   base: {
     alignItems: 'center',
-    borderColor: 'rgba(255, 255, 255, 0.24)',
+    borderColor: colors.glassBorder,
     borderWidth: 1,
     justifyContent: 'center',
     overflow: 'hidden',
