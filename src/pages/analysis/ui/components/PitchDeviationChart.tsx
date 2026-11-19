@@ -1,0 +1,180 @@
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import Svg, {
+  Circle,
+  G,
+  Line,
+  Polyline,
+  Rect,
+  Text as SvgText,
+} from 'react-native-svg';
+
+import { IN_TUNE_CENTS, type PitchPoint } from '@/entities/audio';
+import { formatDuration } from '@/shared/lib';
+import { colors } from '@/shared/theme';
+import { AppText } from '@/shared/ui';
+
+interface PitchDeviationChartProps {
+  points: PitchPoint[];
+  durationSeconds: number;
+  height?: number;
+}
+
+const PADDING = { top: 14, right: 10, bottom: 24, left: 36 };
+const MAX_CENTS = 50;
+const GRID_STEPS = [50, 25, 0, -25, -50];
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
+
+export function PitchDeviationChart({
+  points,
+  durationSeconds,
+  height = 190,
+}: PitchDeviationChartProps) {
+  const { width: windowWidth } = useWindowDimensions();
+  const chartWidth = Math.max(240, Math.min(windowWidth - 76, 640));
+  const innerWidth = chartWidth - PADDING.left - PADDING.right;
+  const innerHeight = height - PADDING.top - PADDING.bottom;
+
+  const totalDuration =
+    durationSeconds > 0
+      ? durationSeconds
+      : Math.max(0.01, ...points.map((point) => point.time));
+
+  const xFor = (time: number) =>
+    PADDING.left + clamp(time / totalDuration, 0, 1) * innerWidth;
+  const yFor = (cents: number) =>
+    PADDING.top + ((MAX_CENTS - clamp(cents, -MAX_CENTS, MAX_CENTS)) / (MAX_CENTS * 2)) * innerHeight;
+
+  const bandTop = yFor(IN_TUNE_CENTS);
+  const bandBottom = yFor(-IN_TUNE_CENTS);
+  const polyline = points.map((point) => `${xFor(point.time)},${yFor(point.cents)}`).join(' ');
+
+  if (points.length === 0) {
+    return (
+      <View style={[styles.empty, { height }]}>
+        <AppText align="center" color={colors.textMuted} variant="caption">
+          El análisis no devolvió desviaciones de afinación para graficar.
+        </AppText>
+      </View>
+    );
+  }
+
+  return (
+    <View
+      accessibilityLabel={`Gráfica de desviación de afinación con ${points.length} puntos a lo largo de ${formatDuration(totalDuration)}`}
+      accessibilityRole="image"
+      style={styles.container}
+    >
+      <Svg height={height} width={chartWidth}>
+        <Rect
+          fill="rgba(52, 211, 153, 0.12)"
+          height={Math.max(0, bandBottom - bandTop)}
+          rx={4}
+          width={innerWidth}
+          x={PADDING.left}
+          y={bandTop}
+        />
+
+        {GRID_STEPS.map((step) => {
+          const y = yFor(step);
+
+          return (
+            <G key={step}>
+              <Line
+                stroke={step === 0 ? 'rgba(148, 163, 255, 0.32)' : 'rgba(148, 163, 255, 0.12)'}
+                strokeDasharray={step === 0 ? undefined : '3 5'}
+                strokeWidth={1}
+                x1={PADDING.left}
+                x2={chartWidth - PADDING.right}
+                y1={y}
+                y2={y}
+              />
+              <SvgText
+                fill={colors.textFaint}
+                fontSize={9}
+                textAnchor="end"
+                x={PADDING.left - 6}
+                y={y + 3}
+              >
+                {step > 0 ? `+${step}` : step}
+              </SvgText>
+            </G>
+          );
+        })}
+
+        <Polyline
+          fill="none"
+          points={polyline}
+          stroke={colors.accent}
+          strokeLinejoin="round"
+          strokeWidth={1.8}
+        />
+
+        {points.map((point, index) => (
+          <Circle
+            cx={xFor(point.time)}
+            cy={yFor(point.cents)}
+            fill={Math.abs(point.cents) <= IN_TUNE_CENTS ? colors.success : colors.accent}
+            key={`${point.time}-${index}`}
+            r={2.3}
+          />
+        ))}
+
+        <SvgText
+          fill={colors.textFaint}
+          fontSize={9}
+          textAnchor="start"
+          x={PADDING.left}
+          y={height - 7}
+        >
+          0:00
+        </SvgText>
+        <SvgText
+          fill={colors.textFaint}
+          fontSize={9}
+          textAnchor="end"
+          x={chartWidth - PADDING.right}
+          y={height - 7}
+        >
+          {formatDuration(totalDuration)}
+        </SvgText>
+      </Svg>
+
+      <View style={styles.legend}>
+        <View style={[styles.legendDot, { backgroundColor: colors.success }]} />
+        <AppText color={colors.textMuted} variant="caption">
+          Dentro de ±{IN_TUNE_CENTS} ¢
+        </AppText>
+        <View style={[styles.legendDot, { backgroundColor: colors.accent }]} />
+        <AppText color={colors.textMuted} variant="caption">
+          Desviación audible
+        </AppText>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    gap: 8,
+  },
+  empty: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 18,
+  },
+  legend: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  legendDot: {
+    borderRadius: 3,
+    height: 6,
+    marginLeft: 4,
+    width: 6,
+  },
+});

@@ -1,0 +1,229 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import { router, useLocalSearchParams } from 'expo-router';
+import {
+  CheckCircle2,
+  KeyRound,
+  Lock,
+  LogIn,
+  RotateCcw,
+} from 'lucide-react-native';
+import { useEffect, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { StyleSheet, View } from 'react-native';
+import Animated, { FadeInUp } from 'react-native-reanimated';
+
+import { resetPasswordRequest } from '@/entities/user';
+import { getErrorMessage } from '@/shared/api';
+import { colors } from '@/shared/theme';
+import { AppText, Button, Card, InlineAlert, Input } from '@/shared/ui';
+
+import { resetPasswordSchema, type ResetPasswordFormValues } from '../model';
+
+export function ResetPasswordForm() {
+  const params = useLocalSearchParams<{ token?: string }>();
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [isSuccess, setIsSuccess] = useState(false);
+
+  const initialToken = typeof params.token === 'string' ? params.token.trim() : '';
+
+  const {
+    control,
+    handleSubmit,
+    setValue,
+    formState: { isSubmitting },
+    reset,
+  } = useForm<ResetPasswordFormValues>({
+    resolver: zodResolver(resetPasswordSchema),
+    defaultValues: {
+      token: initialToken,
+      newPassword: '',
+      confirmPassword: '',
+    },
+  });
+
+  useEffect(() => {
+    if (initialToken) {
+      setValue('token', initialToken);
+    }
+  }, [initialToken, setValue]);
+
+  const submit = handleSubmit(async (values) => {
+    setServerError(null);
+
+    try {
+      await resetPasswordRequest({
+        token: values.token,
+        new_password: values.newPassword,
+      });
+      // SB-001: Contraseña restablecida con éxito. No se inicia sesión automáticamente ni se guardan tokens.
+      reset();
+      setIsSuccess(true);
+    } catch (error) {
+      setServerError(getErrorMessage(error));
+    }
+  });
+
+  if (isSuccess) {
+    return (
+      <Animated.View entering={FadeInUp.duration(350)} style={styles.successContainer}>
+        <View style={styles.successIconWrap}>
+          <CheckCircle2 color={colors.success} size={42} />
+        </View>
+
+        <View style={styles.successTextWrap}>
+          <AppText align="center" style={styles.successTitle} variant="subtitle">
+            ¡Contraseña restablecida!
+          </AppText>
+          <AppText
+            align="center"
+            color={colors.textSecondary}
+            style={styles.successMessage}
+            variant="body"
+          >
+            ¡Contraseña restablecida con éxito! Ya puedes iniciar sesión con tu nueva contraseña.
+          </AppText>
+        </View>
+
+        <Card style={styles.successInfoCard} variant="soft">
+          <AppText color={colors.textMuted} style={styles.successInfoText} variant="caption">
+            Tus sesiones activas anteriores han sido cerradas por seguridad. Inicia sesión con tus nuevas credenciales.
+          </AppText>
+        </Card>
+
+        <Button
+          fullWidth
+          icon={<LogIn color={colors.white} size={18} />}
+          label="Ir a iniciar sesión"
+          onPress={() => router.replace('/login')}
+          size="lg"
+          style={styles.submit}
+        />
+      </Animated.View>
+    );
+  }
+
+  return (
+    <View style={styles.form}>
+      <Controller
+        control={control}
+        name="token"
+        render={({ field: { onBlur, onChange, value }, fieldState: { error } }) => (
+          <Input
+            autoCapitalize="none"
+            autoCorrect={false}
+            error={error?.message}
+            hint="Pega el token recibido por correo (Mailpit en desarrollo)."
+            label="Código o token de recuperación"
+            leftIcon={<KeyRound color={colors.textMuted} size={18} />}
+            onBlur={onBlur}
+            onChangeText={onChange}
+            placeholder="Ej. d5f1b8..."
+            returnKeyType="next"
+            value={value}
+          />
+        )}
+      />
+
+      <Controller
+        control={control}
+        name="newPassword"
+        render={({ field: { onBlur, onChange, value }, fieldState: { error } }) => (
+          <Input
+            autoCapitalize="none"
+            autoComplete="new-password"
+            error={error?.message}
+            hint="Mínimo 8 caracteres."
+            label="Nueva contraseña"
+            leftIcon={<Lock color={colors.textMuted} size={18} />}
+            onBlur={onBlur}
+            onChangeText={onChange}
+            placeholder="Ingresa tu nueva contraseña"
+            returnKeyType="next"
+            secureTextEntry
+            textContentType="newPassword"
+            value={value}
+          />
+        )}
+      />
+
+      <Controller
+        control={control}
+        name="confirmPassword"
+        render={({ field: { onBlur, onChange, value }, fieldState: { error } }) => (
+          <Input
+            autoCapitalize="none"
+            autoComplete="new-password"
+            error={error?.message}
+            label="Confirmar nueva contraseña"
+            leftIcon={<Lock color={colors.textMuted} size={18} />}
+            onBlur={onBlur}
+            onChangeText={onChange}
+            onSubmitEditing={() => {
+              void submit();
+            }}
+            placeholder="Repite tu nueva contraseña"
+            returnKeyType="done"
+            secureTextEntry
+            textContentType="newPassword"
+            value={value}
+          />
+        )}
+      />
+
+      <InlineAlert message={serverError} />
+
+      <Button
+        fullWidth
+        icon={<RotateCcw color={colors.white} size={18} />}
+        label="Restablecer contraseña"
+        loading={isSubmitting}
+        onPress={() => {
+          void submit();
+        }}
+        size="lg"
+        style={styles.submit}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  form: {
+    gap: 16,
+  },
+  submit: {
+    marginTop: 4,
+  },
+  successContainer: {
+    alignItems: 'center',
+    gap: 16,
+    paddingVertical: 10,
+  },
+  successIconWrap: {
+    alignItems: 'center',
+    backgroundColor: colors.successSoft,
+    borderColor: 'rgba(52, 211, 153, 0.28)',
+    borderRadius: 44,
+    borderWidth: 1,
+    height: 80,
+    justifyContent: 'center',
+    width: 80,
+  },
+  successTextWrap: {
+    gap: 8,
+    paddingHorizontal: 8,
+  },
+  successTitle: {
+    color: colors.text,
+  },
+  successMessage: {
+    lineHeight: 22,
+  },
+  successInfoCard: {
+    padding: 14,
+    width: '100%',
+  },
+  successInfoText: {
+    textAlign: 'center',
+  },
+});
