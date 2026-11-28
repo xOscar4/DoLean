@@ -68,6 +68,7 @@ export function useCreateCorrection() {
         jobId: start.jobId,
         createdAt: new Date().toISOString(),
         edits,
+        workerWakeUrl: start.workerWakeUrl ?? undefined,
       };
 
       await saveCorrectionTracking(tracking);

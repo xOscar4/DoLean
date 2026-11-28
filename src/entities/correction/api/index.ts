@@ -1,1 +1,6 @@
-export { createCorrection, downloadVersionFile, fetchCorrectionVersions } from './correction.api';
+export {
+  createCorrection,
+  downloadVersionFile,
+  fetchCorrectionVersions,
+  wakeWorker,
+} from './correction.api';

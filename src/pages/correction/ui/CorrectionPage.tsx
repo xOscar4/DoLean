@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import {
   AudioLines,
   Clock,
@@ -24,6 +24,7 @@ import {
   useCorrectionTracking,
   useCreateCorrection,
   useInvalidateCorrectionVersions,
+  useWorkerWake,
   type CorrectionJobStatus,
   type CorrectionTracking,
 } from '@/entities/correction';
@@ -133,6 +134,14 @@ export function CorrectionPage() {
     : (jobQuery.data ?? null);
   const jobStatus = job?.status ?? null;
   const isJobActive = jobStatus === null || jobStatus === 'pending' || jobStatus === 'processing';
+
+  // Plan gratuito de Render: mientras el trabajo siga pendiente y la pantalla esté visible,
+  // se despierta al worker con la URL que devolvió el backend (sin token, sin bloquear la UI).
+  const isFocused = useIsFocused();
+  useWorkerWake(
+    tracking?.workerWakeUrl,
+    isFocused && tracking !== null && !isPaused && (jobStatus === null || jobStatus === 'pending'),
+  );
 
   const jobNotFound =
     tracking !== null &&

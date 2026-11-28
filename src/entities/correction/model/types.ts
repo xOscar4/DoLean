@@ -22,6 +22,8 @@ export interface CorrectionStartDto {
   job_id: string;
   status: CorrectionJobStatus;
   status_url: string;
+  /** URL pública del worker (plan gratuito de Render); `null` si no aplica. */
+  worker_wake_url?: string | null;
 }
 
 // --- Modelo del cliente (camelCase) ---
@@ -41,6 +43,8 @@ export interface CorrectionStart {
   jobId: string;
   status: CorrectionJobStatus;
   statusUrl: string;
+  /** Solo URLs http(s) válidas; `null` si el backend no la envía. */
+  workerWakeUrl: string | null;
 }
 
 /**
@@ -91,4 +95,6 @@ export interface CorrectionTracking {
   jobId: string;
   createdAt: string;
   edits?: CorrectionEdit[];
+  /** Se guarda para seguir despertando al worker al volver a la pantalla. No es un secreto. */
+  workerWakeUrl?: string;
 }

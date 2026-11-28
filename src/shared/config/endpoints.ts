@@ -7,14 +7,10 @@ export const endpoints = {
     forgotPassword: '/auth/forgot-password',
     resetPassword: '/auth/reset-password',
   },
-<<<<<<< HEAD
-  users: { me: '/users/me', password: '/users/me/password' },
-=======
   users: {
     me: '/users/me',
     password: '/users/me/password',
   },
->>>>>>> dd79f23cf7be83344473c9880e3cf5ea0c932fa1
   projects: {
     list: '/projects',
     detail: (projectId: string) => `/projects/${projectId}`,
@@ -30,12 +26,6 @@ export const endpoints = {
   analyses: {
     detail: (analysisId: string) => `/analyses/${analysisId}`,
     notes: (analysisId: string) => `/analyses/${analysisId}/notes`,
-  },
-  corrections: { create: (audioFileId: string) => `/audio-files/${audioFileId}/corrections` },
-  versions: {
-    list: (audioFileId: string) => `/audio-files/${audioFileId}/versions`,
-    detail: (versionId: string) => `/versions/${versionId}`,
-    download: (versionId: string) => `/versions/${versionId}/download`,
   },
   jobs: {
     detail: (jobId: string) => `/jobs/${jobId}`,

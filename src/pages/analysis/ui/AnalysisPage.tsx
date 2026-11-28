@@ -327,7 +327,7 @@ export function AnalysisPage() {
               </View>
 
               <AppText color={colors.textMuted} variant="caption">
-                El servidor detecta la altura de cada segmento con pYIN y calcula la desviación
+                El servidor detecta la altura de cada segmento con YIN y calcula la desviación
                 en centésimas respecto a la nota temperada.
               </AppText>
 
@@ -336,7 +336,7 @@ export function AnalysisPage() {
                 <StepRow
                   active={analysis.status === 'processing'}
                   done={false}
-                  label="Detección de tono (pYIN)"
+                  label="Detección de tono (YIN)"
                 />
                 <StepRow label="Notas y desviaciones" />
               </View>

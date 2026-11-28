@@ -8,7 +8,6 @@ export {
   resetPasswordRequest,
   updateProfile,
 } from './api';
-export { fetchCurrentUser, updateCurrentUser, changePassword } from './api';
 export { AuthProvider, useAuth } from './model/auth-context';
 export { profileKeys, useProfileQuery } from './model';
 export type {
@@ -26,8 +25,5 @@ export type {
   RegisterInput,
   ResetPasswordInput,
   UserSummaryDto,
-  UserProfileDto,
-  UpdateProfileInput,
-  ChangePasswordInput,
 } from './model/types';
 export { UserAvatar } from './ui';

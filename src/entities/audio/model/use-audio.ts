@@ -8,8 +8,6 @@ import {
   fetchProcessingJob,
   startAudioAnalysis,
   uploadAudioFile,
-  createCorrection,
-  fetchVersions,
 } from '../api';
 import { removeAnalysisLink, setAnalysisLink } from './analysis-link-store';
 import { audioKeys } from './query-keys';
@@ -49,7 +47,7 @@ export function useAnalysisQuery(analysisId?: string | null) {
     enabled: Boolean(analysisId),
     staleTime: 0,
     refetchInterval: (query) =>
-      isActiveStatus(query.state.data?.status) ? 1_000 : false,
+      isActiveStatus(query.state.data?.status) ? 2_000 : false,
   });
 }
 
@@ -60,16 +58,8 @@ export function useProcessingJobQuery(jobId?: string | null) {
     enabled: Boolean(jobId),
     staleTime: 0,
     refetchInterval: (query) =>
-      isActiveStatus(query.state.data?.status) ? 1_000 : false,
+      isActiveStatus(query.state.data?.status) ? 2_000 : false,
   });
-}
-
-export function useVersionsQuery(audioFileId?: string | null) {
-  return useQuery({ queryKey: audioKeys.versions(audioFileId ?? 'unknown'), queryFn: () => fetchVersions(audioFileId as string), enabled: Boolean(audioFileId), staleTime: 10_000 });
-}
-
-export function useCreateCorrection() {
-  return useMutation({ mutationFn: ({ audioFileId, analysisId, edits }: { audioFileId: string; analysisId: string; edits: import('./types').NoteEdit[] }) => createCorrection(audioFileId, analysisId, edits) });
 }
 
 interface UploadAudioVariables {

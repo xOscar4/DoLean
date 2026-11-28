@@ -17,9 +17,15 @@ import {
   refreshSession,
   setTokens,
 } from '@/shared/api';
-import { beginSession, endSession, onSessionExpired } from '@/shared/lib';
+import {
+  beginSession,
+  endSession,
+  getSessionEpoch,
+  isSessionActive,
+  onSessionExpired,
+} from '@/shared/lib';
 
-import { fetchCurrentUser, loginRequest, logoutRequest, registerRequest } from '../api';
+import { fetchProfile, loginRequest, logoutRequest, registerRequest } from '../api';
 import { getStoredUser, removeStoredUser, saveStoredUser } from './user-snapshot';
 import type { AuthContextValue, AuthStatus, AuthUser } from './types';
 
@@ -76,12 +82,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      let storedUser = await getStoredUser();
-      try {
-        const remoteUser = await fetchCurrentUser();
-        storedUser = { id: remoteUser.id, email: remoteUser.email, role: remoteUser.role, isActive: remoteUser.is_active, createdAt: remoteUser.created_at };
-        await saveStoredUser(storedUser);
-      } catch { /* Cached identity is acceptable during transient outages. */ }
+      const storedUser = await getStoredUser();
       if (!active) {
         return;
       }
@@ -89,6 +90,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       beginSession();
       setUser(storedUser ?? { email: '' });
       setStatus('authenticated');
+
+      // Actualiza la identidad desde GET /users/me sin bloquear el arranque: si el
+      // backend tarda (por ejemplo, un servidor que despierta) se usa la copia local.
+      const epoch = getSessionEpoch();
+      try {
+        const profile = await fetchProfile();
+        if (!active || !isSessionActive() || epoch !== getSessionEpoch()) {
+          return;
+        }
+        const refreshedUser: AuthUser = {
+          id: profile.userId,
+          email: profile.email,
+          role: profile.role,
+          isActive: profile.isActive,
+          createdAt: storedUser?.createdAt,
+        };
+        setUser(refreshedUser);
+        await saveStoredUser(refreshedUser);
+        // Si la sesión terminó mientras se guardaba, no debe quedar el resumen en disco.
+        if (epoch !== getSessionEpoch()) {
+          await removeStoredUser();
+        }
+      } catch {
+        // Sin conexión: se conserva el resumen guardado del usuario.
+      }
     };
 
     restoreSession().catch(async () => {

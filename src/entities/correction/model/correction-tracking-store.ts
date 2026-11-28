@@ -9,6 +9,7 @@ import {
 } from '@/shared/lib';
 
 import type { CorrectionEdit, CorrectionTracking, UnconfirmedCorrection } from './types';
+import { parseWorkerWakeUrl } from './worker-wake-url';
 
 type Listener = (analysisId: string) => void;
 
@@ -77,6 +78,7 @@ function parseTracking(value: unknown, analysisId: string): CorrectionTracking |
     jobId: raw.jobId,
     createdAt: raw.createdAt,
     edits: readEdits(raw.edits),
+    workerWakeUrl: parseWorkerWakeUrl(raw.workerWakeUrl) ?? undefined,
   };
 }
 

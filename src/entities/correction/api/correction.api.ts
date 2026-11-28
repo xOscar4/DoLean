@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 import { apiClient, downloadProtectedFile } from '@/shared/api';
 import { endpoints } from '@/shared/config';
 
@@ -9,6 +11,7 @@ import type {
   CreateCorrectionInput,
   CreateCorrectionRequestDto,
 } from '../model/types';
+import { parseWorkerWakeUrl } from '../model/worker-wake-url';
 
 function toRequestDto(input: CreateCorrectionInput): CreateCorrectionRequestDto {
   return {
@@ -27,6 +30,7 @@ function mapCorrectionStart(dto: CorrectionStartDto): CorrectionStart {
     jobId: dto.job_id,
     status: dto.status,
     statusUrl: dto.status_url,
+    workerWakeUrl: parseWorkerWakeUrl(dto.worker_wake_url),
   };
 }
 
@@ -52,6 +56,23 @@ export async function createCorrection(
   );
 
   return mapCorrectionStart(data);
+}
+
+/**
+ * GET a `worker_wake_url`. En el plan gratuito de Render el worker de correcciones se
+ * suspende y solo despierta con tráfico HTTP externo, por eso el backend pide al cliente
+ * consultarla mientras el trabajo esté pendiente. Se usa `fetch` y no `apiClient` para no
+ * enviar el token de acceso a otro servidor. Mientras el servicio arranca, Render puede
+ * responder 502/503: el resultado solo informa si ya contestó.
+ */
+export async function wakeWorker(url: string, signal?: AbortSignal): Promise<boolean> {
+  const response = await fetch(url, {
+    method: 'GET',
+    signal,
+    // En la web, el worker no envía cabeceras CORS: basta con que la petición llegue.
+    ...(Platform.OS === 'web' ? { mode: 'no-cors' as const } : {}),
+  });
+  return response.ok || response.type === 'opaque';
 }
 
 /** `GET /audio-files/{id}/versions`: única huella consultable de una corrección procesada. */
