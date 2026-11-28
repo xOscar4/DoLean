@@ -287,7 +287,7 @@ export function AddAudioSheet({ visible, projectId, onClose, onCreated }: AddAud
             <View style={styles.progressBlock}>
               <View style={styles.progressHeader}>
                 <View style={styles.progressLabelRow}>
-                  <ActivityIndicator color={colors.accent} size="small" />
+                  <ActivityIndicator color={colors.info} size="small" />
                   <AppText variant="bodyStrong">
                     {phase === 'uploading' ? 'Subiendo grabación...' : 'Iniciando análisis...'}
                   </AppText>
@@ -327,7 +327,7 @@ export function AddAudioSheet({ visible, projectId, onClose, onCreated }: AddAud
             <View style={styles.actions}>
               <Button
                 fullWidth
-                icon={<Sparkles color={colors.white} size={17} />}
+                icon={<Sparkles color={colors.onPrimary} size={17} />}
                 label={uploaded ? 'Reintentar análisis' : 'Subir y analizar'}
                 onPress={() => {
                   void handleConfirm();
@@ -433,13 +433,13 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   progressTrack: {
-    backgroundColor: 'rgba(148, 163, 255, 0.16)',
+    backgroundColor: colors.track,
     borderRadius: radii.pill,
     height: 6,
     overflow: 'hidden',
   },
   progressFill: {
-    backgroundColor: colors.accent,
+    backgroundColor: colors.info,
     borderRadius: radii.pill,
     height: '100%',
   },

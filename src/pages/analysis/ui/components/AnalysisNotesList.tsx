@@ -70,7 +70,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   rowDivider: {
-    borderBottomColor: 'rgba(148, 163, 255, 0.1)',
+    borderBottomColor: colors.border,
     borderBottomWidth: 1,
   },
   noteChip: {

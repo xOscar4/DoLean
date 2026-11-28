@@ -1,4 +1,4 @@
-import { Link } from 'expo-router';
+import { Link, router } from 'expo-router';
 import { AudioLines, FolderOpen, Sparkles } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -6,7 +6,12 @@ import { useState } from 'react';
 import { Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 
-import { ProjectCard, useProjectsQuery } from '@/entities/project';
+import {
+  ProjectCard,
+  useLastProjectId,
+  useProjectsQuery,
+  type Project,
+} from '@/entities/project';
 import { useAuth, UserAvatar } from '@/entities/user';
 import { LogoutButton } from '@/features/auth/logout';
 import { CreateProjectAction } from '@/features/project/create-project';
@@ -15,6 +20,7 @@ import { capitalize, pluralize } from '@/shared/lib';
 import { colors, gradients, radii } from '@/shared/theme';
 import {
   AppText,
+  Button,
   Card,
   EmptyState,
   ErrorState,
@@ -77,10 +83,19 @@ function StatCard({ icon: Icon, label, value, tone = 'primary' }: StatCardProps)
   );
 }
 
+function openProject(project: Project) {
+  router.push({ pathname: '/projects/[id]', params: { id: project.id } });
+}
+
 export function DashboardPage() {
   const { user } = useAuth();
   const projectsQuery = useProjectsQuery();
   const projects = projectsQuery.data ?? [];
+  const lastProjectId = useLastProjectId(user?.email ?? null);
+  // El proyecto tiene que seguir estando en la lista accesible del usuario.
+  const lastProject = lastProjectId
+    ? (projects.find((project) => project.id === lastProjectId) ?? null)
+    : null;
   const recentProjects = projects.slice(0, 3);
   const [weekAgo] = useState(() => Date.now() - 7 * 24 * 60 * 60 * 1_000);
   const recentCount = projects.filter(
@@ -134,8 +149,8 @@ export function DashboardPage() {
           <View style={styles.heroOrb} />
 
           <View style={styles.heroLabel}>
-            <AudioLines color={colors.white} size={16} />
-            <AppText color="rgba(255, 255, 255, 0.78)" variant="overline">
+            <AudioLines color={colors.primary} size={16} />
+            <AppText color={colors.textSecondary} variant="overline">
               ESPACIO CREATIVO
             </AppText>
           </View>
@@ -144,21 +159,50 @@ export function DashboardPage() {
             Tus ideas suenan mejor organizadas.
           </AppText>
 
-          <AppText color="rgba(255, 255, 255, 0.76)" variant="body">
+          <AppText color={colors.textSecondary} variant="body">
             Crea un proyecto para agrupar grabaciones, notas y análisis en un solo lugar.
           </AppText>
 
           <Waveform
             animated
             bars={26}
-            color="rgba(255, 255, 255, 0.88)"
+            color={colors.primary}
             height={42}
             style={styles.heroWave}
           />
 
-          <CreateProjectAction fullWidth label="Crear proyecto" variant="glass" />
+          <CreateProjectAction
+            fullWidth
+            label="Crear proyecto"
+            onCreated={openProject}
+            variant="glass"
+          />
         </LinearGradient>
       </Animated.View>
+
+      {lastProject ? (
+        <Animated.View entering={FadeInUp.delay(110).duration(460)}>
+          <Card style={styles.continueCard} variant="soft">
+            <View style={styles.continueRow}>
+              <View style={styles.continueIcon}>
+                <FolderOpen color={colors.primary} size={18} />
+              </View>
+              <View style={styles.continueText}>
+                <AppText variant="bodyStrong">Continúa donde lo dejaste</AppText>
+                <AppText color={colors.textMuted} numberOfLines={1} variant="caption">
+                  {lastProject.name}
+                </AppText>
+              </View>
+              <Button
+                label="Abrir"
+                onPress={() => openProject(lastProject)}
+                size="sm"
+                variant="secondary"
+              />
+            </View>
+          </Card>
+        </Animated.View>
+      ) : null}
 
       <Animated.View entering={FadeInUp.delay(140).duration(460)} style={styles.statsRow}>
         <StatCard
@@ -201,7 +245,9 @@ export function DashboardPage() {
           />
         ) : recentProjects.length === 0 ? (
           <EmptyState
-            action={<CreateProjectAction label="Crear proyecto" size="sm" />}
+            action={
+              <CreateProjectAction label="Crear proyecto" onCreated={openProject} size="sm" />
+            }
             compact
             description="Crea tu primer proyecto y empieza a dar forma a tus ideas de audio."
             icon={FolderOpen}
@@ -254,13 +300,15 @@ const styles = StyleSheet.create({
     gap: 9,
   },
   hero: {
+    borderColor: colors.border,
     borderRadius: radii.xl,
+    borderWidth: 1,
     gap: 12,
     overflow: 'hidden',
     padding: 22,
   },
   heroOrb: {
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    backgroundColor: colors.primaryGlow,
     borderRadius: 160,
     height: 240,
     position: 'absolute',
@@ -278,6 +326,26 @@ const styles = StyleSheet.create({
   },
   heroWave: {
     marginVertical: 2,
+  },
+  continueCard: {
+    padding: 14,
+  },
+  continueRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 12,
+  },
+  continueIcon: {
+    alignItems: 'center',
+    backgroundColor: colors.primarySoft,
+    borderRadius: radii.md,
+    height: 40,
+    justifyContent: 'center',
+    width: 40,
+  },
+  continueText: {
+    flex: 1,
+    gap: 2,
   },
   statsRow: {
     flexDirection: 'row',

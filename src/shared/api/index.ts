@@ -3,3 +3,4 @@ export { buildTokenBundle, clearTokens, getAccessToken, getTokens, setTokens } f
 export { apiClient } from './client';
 export { AppError, getErrorMessage, normalizeApiError } from './errors';
 export { refreshSession } from './session-manager';
+export { downloadProtectedFile } from './protected-download';

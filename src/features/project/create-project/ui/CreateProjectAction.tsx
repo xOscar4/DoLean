@@ -37,7 +37,13 @@ export function CreateProjectAction({
       onSuccess: (created) => {
         setVisible(false);
         mutation.reset();
-        onCreated?.(created);
+
+        // Si la pantalla navega al proyecto creado, esa navegación ya confirma el éxito.
+        if (onCreated) {
+          onCreated(created);
+          return;
+        }
+
         Alert.alert(
           '¡Proyecto creado!',
           `El proyecto "${created.name}" fue creado con éxito y añadido a tu lista.`,
@@ -51,7 +57,7 @@ export function CreateProjectAction({
     <>
       <Button
         fullWidth={fullWidth}
-        icon={<Plus color={colors.white} size={18} />}
+        icon={<Plus color={variant === 'primary' ? colors.onPrimary : colors.white} size={18} />}
         label={label}
         onPress={() => setVisible(true)}
         size={size}

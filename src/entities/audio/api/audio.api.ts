@@ -1,9 +1,8 @@
 import type { AxiosProgressEvent } from 'axios';
-import { Directory, File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 
-import { apiClient, AppError, getAccessToken, getTokens, refreshSession } from '@/shared/api';
-import { endpoints, env } from '@/shared/config';
+import { apiClient, downloadProtectedFile } from '@/shared/api';
+import { endpoints } from '@/shared/config';
 
 import type {
   Analysis,
@@ -205,57 +204,15 @@ function sanitizeFileName(value: string, fallback: string): string {
   return cleaned.length > 0 ? cleaned : fallback;
 }
 
-async function getDownloadHeaders(): Promise<Record<string, string>> {
-  const tokens = await getTokens();
-
-  if (!tokens) {
-    return {};
-  }
-
-  if (tokens.expiresAt <= Date.now() + 30_000) {
-    await refreshSession();
-  }
-
-  const accessToken = await getAccessToken();
-  return accessToken ? { Authorization: `Bearer ${accessToken}` } : {};
-}
-
 /**
- * Descarga la grabación original a la caché local para reproducirla o compartirla.
+ * Descarga la grabación original a la caché local para reproducirla, guardarla o compartirla.
  * El endpoint exige autenticación, por eso no se usa la URL directamente en el player.
  */
 export async function downloadAudioFile(audioFile: AudioFile): Promise<string> {
-  const directory = new Directory(Paths.cache, 'dolean-audio');
-
-  try {
-    directory.create({ idempotent: true, intermediates: true });
-  } catch {
-    // Si ya existe, create con idempotent no debería fallar; continuamos igualmente.
-  }
-
   const fileName = `${audioFile.id}-${sanitizeFileName(
     audioFile.originalFilename,
     `${audioFile.id}.wav`,
   )}`;
-  const destination = new File(directory, fileName);
 
-  if (destination.exists) {
-    return destination.uri;
-  }
-
-  try {
-    const headers = await getDownloadHeaders();
-    const file = await File.downloadFileAsync(
-      `${env.apiBaseUrl}${endpoints.audioFiles.download(audioFile.id)}`,
-      destination,
-      { headers, idempotent: true },
-    );
-
-    return file.uri;
-  } catch {
-    throw new AppError(
-      'No pudimos descargar la grabación. Revisa tu conexión e inténtalo de nuevo.',
-      { code: 'audio_download_failed' },
-    );
-  }
+  return downloadProtectedFile(endpoints.audioFiles.download(audioFile.id), fileName);
 }

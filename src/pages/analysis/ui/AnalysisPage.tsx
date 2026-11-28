@@ -15,17 +15,19 @@ import {
   Music2,
   Pause,
   Play,
+  RotateCcw,
   Share2,
   SlidersHorizontal,
   Sparkles,
   Timer,
 } from 'lucide-react-native';
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 
 import {
   AnalysisStatusBadge,
   buildPitchPoints,
   estimateTonality,
+  getStartAnalysisErrorMessage,
   IN_TUNE_CENTS,
   summarizeTuning,
   useAnalysisQuery,
@@ -99,7 +101,7 @@ function StepRow({ label, done = false, active = false }: StepRowProps) {
         ]}
       >
         {done ? <Check color={colors.background} size={11} /> : null}
-        {active ? <ActivityIndicator color={colors.accent} size={9} /> : null}
+        {active ? <ActivityIndicator color={colors.info} size={9} /> : null}
       </View>
       <AppText
         color={done || active ? colors.text : colors.textMuted}
@@ -145,6 +147,21 @@ export function AnalysisPage() {
   const playback = useAudioFilePlayback(audioFile);
   const sharing = useShareAudio(audioFile);
   const startAnalysis = useStartAnalysis();
+  // Nuevo análisis solicitado desde este resultado. Se guarda el análisis de
+  // origen para no mostrar el aviso si la pantalla cambia de análisis.
+  const [requestedAnalysis, setRequestedAnalysis] = useState<{
+    sourceId: string;
+    analysisId: string;
+  } | null>(null);
+  const nextAnalysisId =
+    requestedAnalysis && analysis && requestedAnalysis.sourceId === analysis.id
+      ? requestedAnalysis.analysisId
+      : null;
+  const playLabel = playback.isPlaying
+    ? 'Pausar grabación'
+    : playback.isLoading
+      ? 'Cancelar reproducción'
+      : 'Reproducir grabación';
 
   const notes = useMemo(
     () => [...(analysis?.notes ?? [])].sort((left, right) => left.startTime - right.startTime),
@@ -179,6 +196,37 @@ export function AnalysisPage() {
     router.replace('/projects' as Href);
   };
 
+  const startNewAnalysis = () => {
+    if (!analysis || startAnalysis.isPending) {
+      return;
+    }
+
+    setRequestedAnalysis(null);
+    startAnalysis.mutate(analysis.audioFileId, {
+      onSuccess: (result) => {
+        setRequestedAnalysis({ sourceId: analysis.id, analysisId: result.analysisId });
+      },
+    });
+  };
+
+  const startFailedAnalysis = () => {
+    if (!analysis || startAnalysis.isPending) {
+      return;
+    }
+
+    startAnalysis.mutate(analysis.audioFileId, {
+      onSuccess: (result) => {
+        router.replace(`/analyses/${result.analysisId}` as Href);
+      },
+    });
+  };
+
+  const openNextAnalysis = () => {
+    if (nextAnalysisId) {
+      router.push(`/analyses/${nextAnalysisId}` as Href);
+    }
+  };
+
   return (
     <Screen
       contentContainerStyle={styles.screen}
@@ -209,6 +257,7 @@ export function AnalysisPage() {
         <ErrorState
           message="No encontramos el identificador del análisis en la ruta."
           onRetry={goBack}
+          retryLabel="Volver"
           title="Análisis no disponible"
         />
       ) : analysisQuery.isPending ? (
@@ -239,13 +288,13 @@ export function AnalysisPage() {
                 <AnalysisStatusBadge status={analysis.status} />
               </View>
 
-              <AppText color="rgba(255, 255, 255, 0.72)" variant="overline">
+              <AppText color={colors.textSecondary} variant="overline">
                 ANÁLISIS DE AUDIO
               </AppText>
               <AppText numberOfLines={2} style={styles.heroTitle} variant="title">
                 {audioFile?.originalFilename ?? 'Grabación'}
               </AppText>
-              <AppText color="rgba(255, 255, 255, 0.72)" variant="caption">
+              <AppText color={colors.textSecondary} variant="caption">
                 Solicitado {formatRelativeDate(analysis.createdAt)} ·{' '}
                 {formatDuration(duration)}
               </AppText>
@@ -253,7 +302,7 @@ export function AnalysisPage() {
               <Waveform
                 animated={isActive}
                 bars={30}
-                color="rgba(255, 255, 255, 0.62)"
+                color={colors.textMuted}
                 height={28}
                 style={styles.heroWave}
               />
@@ -269,7 +318,7 @@ export function AnalysisPage() {
           {analysis.status === 'pending' || analysis.status === 'processing' ? (
             <Card style={styles.processingCard} variant="surface">
               <View style={styles.processingHeader}>
-                <ActivityIndicator color={colors.accent} size="small" />
+                <ActivityIndicator color={colors.info} size="small" />
                 <AppText variant="bodyStrong">
                   {analysis.status === 'pending'
                     ? 'Tu análisis está en cola'
@@ -310,19 +359,13 @@ export function AnalysisPage() {
                 title="El análisis no pudo completarse"
               />
               {startAnalysis.error ? (
-                <InlineAlert message={getErrorMessage(startAnalysis.error)} />
+                <InlineAlert message={getStartAnalysisErrorMessage(startAnalysis.error)} />
               ) : null}
               <Button
                 fullWidth
                 label="Solicitar nuevo análisis"
                 loading={startAnalysis.isPending}
-                onPress={() => {
-                  startAnalysis.mutate(analysis.audioFileId, {
-                    onSuccess: (result) => {
-                      router.replace(`/analyses/${result.analysisId}` as Href);
-                    },
-                  });
-                }}
+                onPress={startFailedAnalysis}
               />
               <Button
                 fullWidth
@@ -342,18 +385,17 @@ export function AnalysisPage() {
               <Card style={styles.playerCard} variant="surface">
                 <View style={styles.playerRow}>
                   <Button
-                    accessibilityLabel={
-                      playback.isPlaying ? 'Pausar grabación' : 'Reproducir grabación'
-                    }
+                    accessibilityLabel={playLabel}
                     disabled={!audioFile || audioFileQuery.isPending}
                     icon={
-                      playback.isPlaying ? (
-                        <Pause color={colors.white} fill={colors.white} size={18} />
+                      playback.isLoading ? (
+                        <ActivityIndicator color={colors.onPrimary} size="small" />
+                      ) : playback.isPlaying ? (
+                        <Pause color={colors.onPrimary} fill={colors.onPrimary} size={18} />
                       ) : (
-                        <Play color={colors.white} fill={colors.white} size={18} />
+                        <Play color={colors.onPrimary} fill={colors.onPrimary} size={18} />
                       )
                     }
-                    loading={playback.isLoading}
                     onPress={() => {
                       void playback.toggle();
                     }}
@@ -393,6 +435,46 @@ export function AnalysisPage() {
                 {sharing.error ? <InlineAlert message={sharing.error} /> : null}
               </Card>
 
+              <Card style={styles.newAnalysisCard} variant="soft">
+                <View style={styles.pendingRow}>
+                  <View style={styles.pendingIcon}>
+                    <RotateCcw color={colors.textMuted} size={18} />
+                  </View>
+                  <View style={styles.pendingText}>
+                    <AppText variant="bodyStrong">
+                      {nextAnalysisId ? 'Nuevo análisis solicitado' : '¿Necesitas otro análisis?'}
+                    </AppText>
+                    <AppText color={colors.textMuted} variant="caption">
+                      {nextAnalysisId
+                        ? 'Este resultado sigue disponible. Puedes abrir el nuevo análisis ahora o volver a él desde la grabación.'
+                        : 'Vuelve a procesar esta grabación sin perder el resultado actual.'}
+                    </AppText>
+                  </View>
+                </View>
+
+                {nextAnalysisId ? (
+                  <Button
+                    fullWidth
+                    label="Abrir nuevo análisis"
+                    onPress={openNextAnalysis}
+                    size="sm"
+                  />
+                ) : (
+                  <Button
+                    fullWidth
+                    label="Nuevo análisis"
+                    loading={startAnalysis.isPending}
+                    onPress={startNewAnalysis}
+                    size="sm"
+                    variant="secondary"
+                  />
+                )}
+
+                {startAnalysis.error ? (
+                  <InlineAlert message={getStartAnalysisErrorMessage(startAnalysis.error)} />
+                ) : null}
+              </Card>
+
               <View style={styles.metricsGrid}>
                 <MetricCard
                   icon={<Music2 color={colors.primary} size={17} />}
@@ -415,7 +497,7 @@ export function AnalysisPage() {
                       ? `Abs. ${Math.round(tuning.averageAbsCents)} ¢`
                       : undefined
                   }
-                  icon={<AudioWaveform color={colors.accent} size={17} />}
+                  icon={<AudioWaveform color={colors.primary} size={17} />}
                   label="Desviación media"
                   value={formatCents(tuning.averageCents)}
                 />
@@ -516,14 +598,38 @@ export function AnalysisPage() {
                     <SlidersHorizontal color={colors.textMuted} size={18} />
                   </View>
                   <View style={styles.pendingText}>
-                    <AppText variant="bodyStrong">Edición avanzada en la versión web</AppText>
+                    <AppText variant="bodyStrong">Corrección de afinación disponible</AppText>
                     <AppText color={colors.textMuted} variant="caption">
-                      La corrección de notas, la comparación A/B y la exportación WAV pertenecen
-                      al editor web. En móvil esta vista es de solo lectura.
+                      Con «Corregir afinación» eliges notas y su semitono objetivo, y el servidor
+                      genera una versión corregida sin modificar el original. La edición avanzada
+                      sigue en el editor web.
                     </AppText>
                   </View>
                 </View>
               </Card>
+
+              <Button
+                fullWidth
+                label="Corregir afinación"
+                onPress={() => {
+                  router.push({
+                    pathname: '/corrections/[analysisId]',
+                    params: { analysisId: analysis.id },
+                  });
+                }}
+              />
+
+              <Button
+                fullWidth
+                label="Versiones corregidas"
+                onPress={() => {
+                  router.push({
+                    pathname: '/versions/[audioFileId]',
+                    params: { audioFileId: analysis.audioFileId },
+                  });
+                }}
+                variant="secondary"
+              />
 
               <Button
                 fullWidth
@@ -546,13 +652,15 @@ const styles = StyleSheet.create({
     paddingTop: 10,
   },
   hero: {
+    borderColor: colors.border,
     borderRadius: radii.xl,
+    borderWidth: 1,
     gap: 7,
     overflow: 'hidden',
     padding: 22,
   },
   heroOrb: {
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    backgroundColor: colors.primaryGlow,
     borderRadius: 150,
     height: 220,
     position: 'absolute',
@@ -568,8 +676,8 @@ const styles = StyleSheet.create({
   },
   heroIcon: {
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.14)',
-    borderColor: 'rgba(255, 255, 255, 0.2)',
+    backgroundColor: colors.glass,
+    borderColor: colors.glassBorder,
     borderRadius: radii.md,
     borderWidth: 1,
     height: 46,
@@ -585,6 +693,10 @@ const styles = StyleSheet.create({
   processingCard: {
     gap: 14,
     padding: 18,
+  },
+  newAnalysisCard: {
+    gap: 12,
+    padding: 16,
   },
   processingHeader: {
     alignItems: 'center',
@@ -613,8 +725,8 @@ const styles = StyleSheet.create({
     borderColor: colors.success,
   },
   stepDotActive: {
-    backgroundColor: colors.accentSoft,
-    borderColor: colors.accent,
+    backgroundColor: colors.infoSoft,
+    borderColor: colors.info,
   },
   playerCard: {
     gap: 12,
@@ -630,7 +742,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   playerTrack: {
-    backgroundColor: 'rgba(148, 163, 255, 0.16)',
+    backgroundColor: colors.track,
     borderRadius: radii.pill,
     height: 5,
     overflow: 'hidden',
@@ -690,7 +802,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   confidenceTrack: {
-    backgroundColor: 'rgba(148, 163, 255, 0.16)',
+    backgroundColor: colors.track,
     borderRadius: radii.pill,
     height: 6,
     overflow: 'hidden',

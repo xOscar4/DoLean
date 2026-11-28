@@ -17,7 +17,7 @@ export function BootScreen() {
             start={{ x: 0, y: 0 }}
             style={styles.logo}
           >
-            <AudioLines color={colors.white} size={32} />
+            <AudioLines color={colors.onPrimary} size={32} />
           </LinearGradient>
         </Animated.View>
 
@@ -48,11 +48,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   logoWrap: {
-    borderRadius: 24,
+    borderRadius: radii.xl,
     shadowColor: colors.primaryStrong,
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.35,
-    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.18,
+    shadowRadius: 16,
   },
   logo: {
     alignItems: 'center',

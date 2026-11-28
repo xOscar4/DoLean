@@ -1,43 +1,52 @@
 import { Platform } from 'react-native';
 
 export const colors = {
-  background: '#070A18',
-  backgroundDeep: '#05070F',
-  backgroundSoft: '#0A0F22',
-  surface: '#111731',
-  surfaceElevated: '#161D3B',
-  surfaceMuted: '#0D1329',
-  border: 'rgba(148, 163, 255, 0.14)',
-  borderStrong: 'rgba(148, 163, 255, 0.26)',
-  primary: '#8B6CFF',
-  primaryStrong: '#6D4AFF',
-  primaryDark: '#4C2ED8',
-  primarySoft: 'rgba(139, 108, 255, 0.16)',
-  accent: '#67E8F9',
-  accentSoft: 'rgba(103, 232, 249, 0.14)',
-  text: '#F6F7FF',
-  textSecondary: '#B6BEDC',
-  textMuted: '#8C96BA',
-  textFaint: '#5F6A8E',
-  danger: '#FB7185',
-  dangerSoft: 'rgba(251, 113, 133, 0.14)',
-  success: '#34D399',
-  successSoft: 'rgba(52, 211, 153, 0.14)',
-  warning: '#FBBF24',
+  background: '#090B0E',
+  surface: '#15191F',
+  surfaceElevated: '#1A1F26',
+  surfaceMuted: '#111419',
+  border: '#272C34',
+  borderStrong: '#373D47',
+  primary: '#FF7138',
+  primaryStrong: '#F2602A',
+  primarySoft: 'rgba(255, 113, 56, 0.16)',
+  // Mismo tono que primary con alfa 0: permite interpolar el fondo sin pasar por gris.
+  primaryTransparent: 'rgba(255, 113, 56, 0)',
+  primaryGlow: 'rgba(255, 113, 56, 0.07)',
+  // Texto e iconos sobre fondo naranja: el blanco solo alcanza 2.7:1, este tono 7.2:1.
+  onPrimary: '#090B0E',
+  accent: '#B6FF68',
+  accentSoft: 'rgba(182, 255, 104, 0.14)',
+  info: '#77A7FF',
+  infoSoft: 'rgba(119, 167, 255, 0.16)',
+  infoBorder: 'rgba(119, 167, 255, 0.3)',
+  infoGlow: 'rgba(119, 167, 255, 0.04)',
+  text: '#E8E9E6',
+  textSecondary: '#B8BDC4',
+  textMuted: '#8E959F',
+  textFaint: '#808791',
+  danger: '#FF5D5D',
+  dangerSoft: 'rgba(255, 93, 93, 0.14)',
+  dangerBorder: 'rgba(255, 93, 93, 0.3)',
+  success: '#B6FF68',
+  successSoft: 'rgba(182, 255, 104, 0.14)',
+  successBorder: 'rgba(182, 255, 104, 0.28)',
+  warning: '#FFB547',
+  warningSoft: 'rgba(255, 181, 71, 0.14)',
+  warningBorder: 'rgba(255, 181, 71, 0.28)',
   white: '#FFFFFF',
-  overlay: 'rgba(4, 6, 15, 0.74)',
-  glass: 'rgba(255, 255, 255, 0.12)',
-  glassBorder: 'rgba(255, 255, 255, 0.22)',
+  overlay: 'rgba(5, 6, 8, 0.78)',
+  glass: 'rgba(232, 233, 230, 0.08)',
+  glassBorder: 'rgba(232, 233, 230, 0.16)',
+  track: 'rgba(232, 233, 230, 0.1)',
 } as const;
 
 export const gradients = {
-  app: ['#070A18', '#090D20', '#0B0820'] as const,
-  hero: ['#2A1A72', '#5B3DF5', '#8B6CFF'] as const,
-  heroSoft: ['#241457', '#3D2AA8', '#6B4DF0'] as const,
-  primary: ['#9B7BFF', '#6D4AFF'] as const,
-  avatar: ['#7C5CFF', '#3B82F6'] as const,
-  danger: ['#FB7185', '#E11D48'] as const,
-  glow: ['rgba(139, 108, 255, 0.34)', 'rgba(139, 108, 255, 0)'] as const,
+  app: ['#090B0E', '#0B0D11', '#0D1014'] as const,
+  hero: ['#2A1B13', '#1A1D22', '#15191F'] as const,
+  heroSoft: ['#221A16', '#181C21', '#15191F'] as const,
+  primary: ['#FF9A5F', '#FF7138'] as const,
+  avatar: ['#FF8A4C', '#E85F2A'] as const,
 } as const;
 
 export const spacing = {
@@ -53,11 +62,11 @@ export const spacing = {
 } as const;
 
 export const radii = {
-  sm: 10,
-  md: 14,
-  lg: 20,
-  xl: 26,
-  xxl: 32,
+  sm: 6,
+  md: 8,
+  lg: 10,
+  xl: 12,
+  xxl: 16,
   pill: 999,
 } as const;
 
@@ -131,23 +140,12 @@ export const shadows = {
   card:
     Platform.select({
       ios: {
-        shadowColor: '#02030A',
-        shadowOffset: { width: 0, height: 14 },
-        shadowOpacity: 0.32,
-        shadowRadius: 26,
+        shadowColor: '#000000',
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.28,
+        shadowRadius: 16,
       },
-      android: { elevation: 6 },
-      default: {},
-    }) ?? {},
-  floating:
-    Platform.select({
-      ios: {
-        shadowColor: '#6D4AFF',
-        shadowOffset: { width: 0, height: 10 },
-        shadowOpacity: 0.3,
-        shadowRadius: 20,
-      },
-      android: { elevation: 8 },
+      android: { elevation: 4 },
       default: {},
     }) ?? {},
 } as const;

@@ -1,10 +1,20 @@
 import { router, type Href } from 'expo-router';
-import { Download, Music2, Pause, Play, Sparkles, Trash2 } from 'lucide-react-native';
+import {
+  Download,
+  Music2,
+  Pause,
+  Play,
+  RotateCcw,
+  Share2,
+  Sparkles,
+  Trash2,
+} from 'lucide-react-native';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 
 import {
+  getStartAnalysisErrorMessage,
   useAnalysisLink,
   useDeleteAudioFile,
   useStartAnalysis,
@@ -23,7 +33,8 @@ import {
   Waveform,
 } from '@/shared/ui';
 
-import { useAudioFilePlayback } from '../../playback/model/use-audio-file-playback';
+import { useAudioFilePlayback } from '../../playback';
+import { useDownloadAudio } from '../model/use-download-audio';
 import { useShareAudio } from '../model/use-share-audio';
 
 interface AudioFileCardProps {
@@ -41,6 +52,7 @@ export function AudioFileCard({
 }: AudioFileCardProps) {
   const playback = useAudioFilePlayback(audioFile);
   const sharing = useShareAudio(audioFile);
+  const downloading = useDownloadAudio(audioFile);
   const analysisLink = useAnalysisLink(audioFile.id);
   const startAnalysis = useStartAnalysis();
   const deleteAudio = useDeleteAudioFile();
@@ -73,6 +85,20 @@ export function AudioFileCard({
     });
   };
 
+  const handleNewAnalysis = () => {
+    // El backend responde 409 si ya hay un análisis activo; el botón queda
+    // deshabilitado mientras la solicitud está en curso.
+    if (startAnalysis.isPending) {
+      return;
+    }
+
+    startAnalysis.mutate(audioFile.id, {
+      onSuccess: (result) => {
+        openAnalysis(result.analysisId);
+      },
+    });
+  };
+
   const handleDelete = () => {
     deleteAudio.mutate(
       { audioFileId: audioFile.id, projectId: audioFile.projectId },
@@ -93,6 +119,11 @@ export function AudioFileCard({
   };
 
   const formatLabel = audioFile.originalFilename.toLowerCase().endsWith('.mp3') ? 'MP3' : 'WAV';
+  const playLabel = playback.isPlaying
+    ? 'Pausar grabación'
+    : playback.isLoading
+      ? 'Cancelar reproducción'
+      : 'Reproducir grabación';
 
   return (
     <Animated.View entering={FadeInUp.delay(Math.min(index, 8) * 55).duration(420)}>
@@ -113,7 +144,7 @@ export function AudioFileCard({
           </View>
 
           <Pressable
-            accessibilityLabel={playback.isPlaying ? 'Pausar grabación' : 'Reproducir grabación'}
+            accessibilityLabel={playLabel}
             accessibilityRole="button"
             hitSlop={6}
             onPress={() => {
@@ -122,11 +153,11 @@ export function AudioFileCard({
             style={styles.playButton}
           >
             {playback.isLoading ? (
-              <ActivityIndicator color={colors.white} size="small" />
+              <ActivityIndicator color={colors.onPrimary} size="small" />
             ) : playback.isPlaying ? (
-              <Pause color={colors.white} fill={colors.white} size={18} />
+              <Pause color={colors.onPrimary} fill={colors.onPrimary} size={18} />
             ) : (
-              <Play color={colors.white} fill={colors.white} size={18} />
+              <Play color={colors.onPrimary} fill={colors.onPrimary} size={18} />
             )}
           </Pressable>
         </View>
@@ -151,14 +182,17 @@ export function AudioFileCard({
         ) : null}
 
         {playback.error ? <InlineAlert message={playback.error} /> : null}
+        {downloading.error ? <InlineAlert message={downloading.error} /> : null}
         {sharing.error ? <InlineAlert message={sharing.error} /> : null}
-        {startAnalysis.error ? <InlineAlert message={getErrorMessage(startAnalysis.error)} /> : null}
+        {startAnalysis.error ? (
+          <InlineAlert message={getStartAnalysisErrorMessage(startAnalysis.error)} />
+        ) : null}
 
         <View style={styles.actions}>
           <Button
-            icon={<Sparkles color={analysisLink ? colors.text : colors.white} size={16} />}
+            icon={<Sparkles color={analysisLink ? colors.text : colors.onPrimary} size={16} />}
             label={analysisLink ? 'Ver análisis' : 'Analizar'}
-            loading={startAnalysis.isPending}
+            loading={!analysisLink && startAnalysis.isPending}
             onPress={handleAnalyze}
             size="sm"
             style={styles.primaryAction}
@@ -166,8 +200,19 @@ export function AudioFileCard({
           />
 
           <Button
-            accessibilityLabel="Descargar o compartir grabación"
+            accessibilityLabel="Descargar audio original"
             icon={<Download color={colors.textSecondary} size={17} />}
+            loading={downloading.downloading}
+            onPress={() => {
+              void downloading.download();
+            }}
+            size="sm"
+            variant="secondary"
+          />
+
+          <Button
+            accessibilityLabel="Compartir grabación"
+            icon={<Share2 color={colors.textSecondary} size={17} />}
             loading={sharing.sharing}
             onPress={() => {
               void sharing.share();
@@ -184,6 +229,18 @@ export function AudioFileCard({
             variant="danger"
           />
         </View>
+
+        {analysisLink ? (
+          <Button
+            fullWidth
+            icon={<RotateCcw color={colors.textSecondary} size={16} />}
+            label="Nuevo análisis"
+            loading={startAnalysis.isPending}
+            onPress={handleNewAnalysis}
+            size="sm"
+            variant="ghost"
+          />
+        ) : null}
       </Card>
 
       <ConfirmDialog
@@ -240,7 +297,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   progressTrack: {
-    backgroundColor: 'rgba(148, 163, 255, 0.16)',
+    backgroundColor: colors.track,
     borderRadius: radii.pill,
     height: 4,
     overflow: 'hidden',

@@ -1,40 +1,46 @@
-import * as Sharing from 'expo-sharing';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
-import { downloadAudioFile, type AudioFile } from '@/entities/audio';
+import type { AudioFile } from '@/entities/audio';
 import { getErrorMessage } from '@/shared/api';
 
-export function useShareAudio(audioFile?: AudioFile | null) {
+import { shareFile, toExportableAudioFile, type ExportableFile } from './share-audio-file';
+
+/** Comparte cualquier archivo descrito por `ExportableFile` con la hoja del sistema. */
+export function useShareFile(file?: ExportableFile | null) {
   const [sharing, setSharing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // El error recuerda el archivo que lo produjo: al cambiar de archivo deja de mostrarse.
+  const [failure, setFailure] = useState<{ file: ExportableFile | null; message: string } | null>(
+    null,
+  );
+
+  const error = failure && failure.file === file ? failure.message : null;
 
   const share = useCallback(async () => {
-    if (!audioFile || sharing) {
+    if (!file || sharing) {
       return;
     }
 
     setSharing(true);
-    setError(null);
+    setFailure(null);
 
     try {
-      const available = await Sharing.isAvailableAsync();
-
-      if (!available) {
-        setError('Este dispositivo no permite compartir archivos.');
-        return;
-      }
-
-      const uri = await downloadAudioFile(audioFile);
-      await Sharing.shareAsync(uri, {
-        dialogTitle: 'Compartir grabación',
-        mimeType: audioFile.contentType,
-      });
+      await shareFile(file, file.shareDialogTitle);
     } catch (shareError) {
-      setError(getErrorMessage(shareError));
+      setFailure({ file, message: getErrorMessage(shareError) });
     } finally {
       setSharing(false);
     }
-  }, [audioFile, sharing]);
+  }, [file, sharing]);
 
   return { share, sharing, error };
+}
+
+/** Compartir la grabación original (misma API y textos que antes de S4.5). */
+export function useShareAudio(audioFile?: AudioFile | null) {
+  const file = useMemo(
+    () => (audioFile ? toExportableAudioFile(audioFile) : null),
+    [audioFile],
+  );
+
+  return useShareFile(file);
 }

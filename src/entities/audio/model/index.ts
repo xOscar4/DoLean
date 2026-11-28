@@ -9,7 +9,9 @@ export {
   type TonalityEstimate,
   type TuningSummary,
 } from './analysis-insights';
+export { getStartAnalysisErrorMessage } from './analysis-errors';
 export {
+  clearAnalysisLinks,
   getAnalysisLink,
   removeAnalysisLink,
   setAnalysisLink,

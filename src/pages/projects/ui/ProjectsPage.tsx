@@ -1,8 +1,9 @@
+import { router } from 'expo-router';
 import { FolderOpen, Search, SearchX } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 
-import { ProjectCard, useProjectsQuery } from '@/entities/project';
+import { ProjectCard, useProjectsQuery, type Project } from '@/entities/project';
 import { CreateProjectAction } from '@/features/project/create-project';
 import { getErrorMessage } from '@/shared/api';
 import { pluralize } from '@/shared/lib';
@@ -17,6 +18,10 @@ import {
   Screen,
 } from '@/shared/ui';
 import { PageHeader } from '@/widgets/app-header';
+
+function openProject(project: Project) {
+  router.push({ pathname: '/projects/[id]', params: { id: project.id } });
+}
 
 export function ProjectsPage() {
   const [search, setSearch] = useState('');
@@ -64,7 +69,9 @@ export function ProjectsPage() {
     />
   ) : (
     <EmptyState
-      action={<CreateProjectAction label="Crear proyecto" size="sm" />}
+      action={
+        <CreateProjectAction label="Crear proyecto" onCreated={openProject} size="sm" />
+      }
       description="Organiza tus ideas de audio en un espacio con nombre y descripción."
       icon={FolderOpen}
       title="Aún no tienes proyectos"
@@ -74,7 +81,7 @@ export function ProjectsPage() {
   return (
     <Screen contentContainerStyle={styles.screen} padded>
       <PageHeader
-        right={<CreateProjectAction label="Nuevo" size="sm" />}
+        right={<CreateProjectAction label="Nuevo" onCreated={openProject} size="sm" />}
         subtitle={`${countLabel} en tu estudio`}
         title="Proyectos"
       />

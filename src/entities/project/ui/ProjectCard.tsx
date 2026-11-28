@@ -56,7 +56,7 @@ export function ProjectCard({ project, index = 0, compact = false }: ProjectCard
           start={{ x: 0, y: 0 }}
           style={[styles.iconWrap, compact && styles.iconWrapCompact]}
         >
-          <AudioLines color={colors.white} size={compact ? 19 : 22} />
+          <AudioLines color={colors.primary} size={compact ? 19 : 22} />
         </LinearGradient>
 
         <View style={styles.content}>
@@ -99,7 +99,9 @@ const styles = StyleSheet.create({
   },
   iconWrap: {
     alignItems: 'center',
+    borderColor: colors.border,
     borderRadius: radii.md,
+    borderWidth: 1,
     height: 48,
     justifyContent: 'center',
     width: 48,

@@ -103,7 +103,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: layout.screenPadding,
   },
   orbPrimary: {
-    backgroundColor: 'rgba(109, 74, 255, 0.16)',
+    backgroundColor: colors.primaryGlow,
     borderRadius: 180,
     height: 360,
     position: 'absolute',
@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
     width: 360,
   },
   orbAccent: {
-    backgroundColor: 'rgba(103, 232, 249, 0.06)',
+    backgroundColor: colors.infoGlow,
     borderRadius: 130,
     height: 260,
     left: -150,
@@ -121,7 +121,7 @@ const styles = StyleSheet.create({
     width: 260,
   },
   orbBottom: {
-    backgroundColor: 'rgba(139, 108, 255, 0.08)',
+    backgroundColor: colors.primaryGlow,
     borderRadius: 190,
     bottom: -220,
     height: 380,

@@ -7,7 +7,7 @@
     "icon": "./assets/images/icon.png",
     "scheme": "dolean",
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#070A18",
+    "backgroundColor": "#090B0E",
     "ios": {
       "icon": "./assets/expo.icon",
       "supportsTablet": true
@@ -35,11 +35,11 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#070A18",
+          "backgroundColor": "#090B0E",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76,
           "dark": {
-            "backgroundColor": "#070A18",
+            "backgroundColor": "#090B0E",
             "image": "./assets/images/splash-icon.png"
           }
         }

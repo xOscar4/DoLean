@@ -6,11 +6,13 @@ import {
   Clock,
   Mic,
 } from 'lucide-react-native';
+import { useEffect } from 'react';
 import { RefreshControl, StyleSheet, View } from 'react-native';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 
 import { useAudioFilesQuery } from '@/entities/audio';
-import { useProjectQuery } from '@/entities/project';
+import { saveLastProjectId, useProjectQuery } from '@/entities/project';
+import { useAuth } from '@/entities/user';
 import { AddAudioAction, AudioFileCard } from '@/features/audio';
 import { DeleteProjectAction } from '@/features/project/delete-project';
 import { EditProjectAction } from '@/features/project/edit-project';
@@ -32,11 +34,23 @@ import { PageHeader } from '@/widgets/app-header';
 
 export function ProjectDetailPage() {
   const { id } = useLocalSearchParams<{ id?: string | string[] }>();
+  const { user } = useAuth();
   const projectId = Array.isArray(id) ? id[0] : id;
   const projectQuery = useProjectQuery(projectId);
   const project = projectQuery.data;
   const audioFilesQuery = useAudioFilesQuery(projectId);
   const audioFiles = audioFilesQuery.data ?? [];
+  const rememberedProjectId = project?.id;
+  const ownerKey = user?.email ?? null;
+
+  // Solo se guarda cuando el proyecto cargó: un ID inexistente o sin acceso no
+  // reemplaza la última preferencia válida. La cuenta separa la preferencia para
+  // que no reaparezca al iniciar sesión con otro usuario.
+  useEffect(() => {
+    if (rememberedProjectId && ownerKey) {
+      void saveLastProjectId(ownerKey, rememberedProjectId);
+    }
+  }, [ownerKey, rememberedProjectId]);
 
   const goBack = () => {
     if (router.canGoBack()) {
@@ -79,6 +93,7 @@ export function ProjectDetailPage() {
         <ErrorState
           message="No encontramos el identificador del proyecto en la ruta."
           onRetry={goBack}
+          retryLabel="Volver"
           title="Proyecto no disponible"
         />
       ) : projectQuery.isPending ? (
@@ -106,20 +121,20 @@ export function ProjectDetailPage() {
                 <AudioLines color={colors.white} size={24} />
               </View>
 
-              <AppText color="rgba(255, 255, 255, 0.72)" variant="overline">
+              <AppText color={colors.textSecondary} variant="overline">
                 PROYECTO
               </AppText>
               <AppText style={styles.heroTitle} variant="title">
                 {project.name}
               </AppText>
-              <AppText color="rgba(255, 255, 255, 0.72)" variant="caption">
+              <AppText color={colors.textSecondary} variant="caption">
                 Actualizado {formatRelativeDate(project.updatedAt)}
               </AppText>
 
               <Waveform
                 animated
                 bars={30}
-                color="rgba(255, 255, 255, 0.62)"
+                color={colors.textMuted}
                 height={30}
                 style={styles.heroWave}
               />
@@ -248,13 +263,15 @@ const styles = StyleSheet.create({
     paddingTop: 10,
   },
   hero: {
+    borderColor: colors.border,
     borderRadius: radii.xl,
+    borderWidth: 1,
     gap: 7,
     overflow: 'hidden',
     padding: 22,
   },
   heroOrb: {
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    backgroundColor: colors.primaryGlow,
     borderRadius: 150,
     height: 220,
     position: 'absolute',
@@ -264,8 +281,8 @@ const styles = StyleSheet.create({
   },
   heroIcon: {
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.14)',
-    borderColor: 'rgba(255, 255, 255, 0.2)',
+    backgroundColor: colors.glass,
+    borderColor: colors.glassBorder,
     borderRadius: radii.md,
     borderWidth: 1,
     height: 46,

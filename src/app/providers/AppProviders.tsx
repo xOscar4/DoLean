@@ -10,6 +10,10 @@ import { AuthProvider } from '@/entities/user';
 import { colors } from '@/shared/theme';
 
 import { queryClient } from '../config';
+import { registerSessionCleanups } from '../config/session-cleanup';
+
+// Se registra una sola vez, al cargar el árbol de providers.
+registerSessionCleanups();
 
 const navigationTheme = {
   ...DarkTheme,

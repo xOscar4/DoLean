@@ -7,6 +7,14 @@ export type {
   RegisterInput,
   UserSummaryDto,
 } from './types';
+export type {
+  ChangePasswordInput,
+  Profile,
+  ProfileDto,
+  UpdateProfileInput,
+} from './profile-types';
+export { profileKeys } from './query-keys';
+export { useProfileQuery } from './use-profile';
 export {
   getStoredUser,
   mapUserSummary,

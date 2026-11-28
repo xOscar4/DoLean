@@ -1,4 +1,4 @@
-import { FolderOpen, LayoutDashboard, type LucideIcon } from 'lucide-react-native';
+import { FolderOpen, LayoutDashboard, UserRound, type LucideIcon } from 'lucide-react-native';
 import { forwardRef, useEffect } from 'react';
 import {
   Pressable,
@@ -40,7 +40,7 @@ const TabBarItem = forwardRef<View, TabBarItemProps>(function TabBarItem(
     backgroundColor: interpolateColor(
       focus.value,
       [0, 1],
-      ['rgba(139, 108, 255, 0)', 'rgba(139, 108, 255, 0.18)'],
+      [colors.primaryTransparent, colors.primarySoft],
     ),
     transform: [{ scale: 1 + focus.value * 0.06 }],
   }));
@@ -88,6 +88,9 @@ export function AppTabs() {
         <TabTrigger asChild href="/projects" name="projects">
           <TabBarItem icon={FolderOpen} label="Proyectos" />
         </TabTrigger>
+        <TabTrigger asChild href="/profile" name="profile">
+          <TabBarItem icon={UserRound} label="Perfil" />
+        </TabTrigger>
       </TabList>
     </Tabs>
   );
@@ -95,10 +98,10 @@ export function AppTabs() {
 
 const styles = StyleSheet.create({
   bar: {
-    backgroundColor: 'rgba(8, 11, 26, 0.98)',
+    backgroundColor: colors.background,
     borderTopColor: colors.border,
     borderTopWidth: 1,
-    paddingHorizontal: 34,
+    paddingHorizontal: 12,
     paddingTop: 10,
   },
   item: {
@@ -110,7 +113,7 @@ const styles = StyleSheet.create({
   },
   iconWrap: {
     alignItems: 'center',
-    borderRadius: radii.pill,
+    borderRadius: radii.md,
     height: 34,
     justifyContent: 'center',
     paddingHorizontal: 16,

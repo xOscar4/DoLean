@@ -97,9 +97,9 @@ export function RecordAudioPanel({ onComplete }: RecordAudioPanelProps) {
                 style={styles.previewPlay}
               >
                 {previewStatus.playing ? (
-                  <Pause color={colors.white} fill={colors.white} size={18} />
+                  <Pause color={colors.onPrimary} fill={colors.onPrimary} size={18} />
                 ) : (
-                  <Play color={colors.white} fill={colors.white} size={18} />
+                  <Play color={colors.onPrimary} fill={colors.onPrimary} size={18} />
                 )}
               </Pressable>
 
@@ -146,7 +146,7 @@ export function RecordAudioPanel({ onComplete }: RecordAudioPanelProps) {
                 start={{ x: 0, y: 0 }}
                 style={styles.recordButton}
               >
-                <Mic color={colors.white} size={34} />
+                <Mic color={colors.onPrimary} size={34} />
               </LinearGradient>
             </Pressable>
 
@@ -223,7 +223,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   progressTrack: {
-    backgroundColor: 'rgba(148, 163, 255, 0.16)',
+    backgroundColor: colors.track,
     borderRadius: radii.pill,
     height: 4,
     overflow: 'hidden',

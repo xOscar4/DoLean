@@ -30,7 +30,18 @@ export function AddAudioAction({
     <>
       <Button
         fullWidth={fullWidth}
-        icon={<Plus color={variant === 'secondary' ? colors.text : colors.white} size={18} />}
+        icon={
+          <Plus
+            color={
+              variant === 'primary'
+                ? colors.onPrimary
+                : variant === 'secondary'
+                  ? colors.text
+                  : colors.white
+            }
+            size={18}
+          />
+        }
         label={label}
         onPress={() => setVisible(true)}
         size={size}

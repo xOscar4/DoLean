@@ -17,22 +17,22 @@ interface InlineAlertProps {
 const toneColors: Record<AlertTone, { background: string; border: string; text: string }> = {
   danger: {
     background: colors.dangerSoft,
-    border: 'rgba(251, 113, 133, 0.28)',
+    border: colors.dangerBorder,
     text: colors.danger,
   },
   warning: {
-    background: 'rgba(251, 191, 36, 0.12)',
-    border: 'rgba(251, 191, 36, 0.26)',
+    background: colors.warningSoft,
+    border: colors.warningBorder,
     text: colors.warning,
   },
   info: {
-    background: colors.primarySoft,
-    border: colors.borderStrong,
-    text: colors.primary,
+    background: colors.infoSoft,
+    border: colors.infoBorder,
+    text: colors.info,
   },
   success: {
     background: colors.successSoft,
-    border: 'rgba(52, 211, 153, 0.28)',
+    border: colors.successBorder,
     text: colors.success,
   },
 };
@@ -81,6 +81,8 @@ interface ErrorStateProps {
   message?: string;
   title?: string;
   onRetry?: () => void;
+  /** Texto del botón de acción. Usar otro verbo cuando la acción navega en vez de reintentar. */
+  retryLabel?: string;
   compact?: boolean;
 }
 
@@ -88,6 +90,7 @@ export function ErrorState({
   message = 'No pudimos cargar la información.',
   title = 'Algo salió mal',
   onRetry,
+  retryLabel = 'Reintentar',
   compact = false,
 }: ErrorStateProps) {
   return (
@@ -102,7 +105,7 @@ export function ErrorState({
         {message}
       </AppText>
       {onRetry ? (
-        <Button label="Reintentar" onPress={onRetry} size="sm" variant="secondary" />
+        <Button label={retryLabel} onPress={onRetry} size="sm" variant="secondary" />
       ) : null}
     </View>
   );

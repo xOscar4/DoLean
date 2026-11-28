@@ -24,7 +24,7 @@ export function AuthShell({ title, subtitle, children, footer }: AuthShellProps)
           start={{ x: 0, y: 0 }}
           style={styles.logo}
         >
-          <AudioLines color={colors.white} size={24} />
+          <AudioLines color={colors.onPrimary} size={24} />
         </LinearGradient>
 
         <View style={styles.brandText}>
