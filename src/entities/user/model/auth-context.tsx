@@ -19,7 +19,7 @@ import {
 } from '@/shared/api';
 import { onSessionExpired } from '@/shared/lib';
 
-import { loginRequest, logoutRequest, registerRequest } from '../api';
+import { fetchCurrentUser, loginRequest, logoutRequest, registerRequest } from '../api';
 import { getStoredUser, removeStoredUser, saveStoredUser } from './user-snapshot';
 import type { AuthContextValue, AuthStatus, AuthUser } from './types';
 
@@ -76,7 +76,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      const storedUser = await getStoredUser();
+      let storedUser = await getStoredUser();
+      try {
+        const remoteUser = await fetchCurrentUser();
+        storedUser = { id: remoteUser.id, email: remoteUser.email, role: remoteUser.role, isActive: remoteUser.is_active, createdAt: remoteUser.created_at };
+        await saveStoredUser(storedUser);
+      } catch { /* Cached identity is acceptable during transient outages. */ }
       if (!active) {
         return;
       }

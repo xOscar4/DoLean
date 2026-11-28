@@ -15,6 +15,9 @@ export interface UserSummaryDto {
   is_active: boolean;
   created_at: string;
 }
+export interface UserProfileDto extends UserSummaryDto { full_name?: string | null; }
+export interface UpdateProfileInput { email?: string; full_name?: string; }
+export interface ChangePasswordInput { current_password: string; new_password: string; }
 
 export interface LoginInput {
   email: string;

@@ -1,4 +1,5 @@
 export type ProcessingStatus = 'pending' | 'processing' | 'completed' | 'failed';
+export type AudioOperationStatus = 'idle' | 'uploading' | ProcessingStatus | 'downloading' | 'correcting';
 
 export interface AudioFileDto {
   id: string;
@@ -124,6 +125,11 @@ export interface ProcessingJob {
   createdAt: string;
   updatedAt: string;
 }
+
+export interface NoteEdit { noteId: string; targetMidi: number; }
+export interface CorrectionRequest { correctionRequestId: string; jobId: string; status: ProcessingStatus; }
+export interface AudioVersionDto { id: string; audio_file_id: string; version_number: number; output_format: string; status: ProcessingStatus; created_at: string; updated_at: string; }
+export interface AudioVersion { id: string; audioFileId: string; versionNumber: number; outputFormat: string; status: ProcessingStatus; createdAt: string; updatedAt: string; }
 
 export interface SelectedAudioFile {
   uri: string;

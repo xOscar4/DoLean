@@ -19,6 +19,11 @@ import type {
   ProcessingJob,
   ProcessingJobDto,
   SelectedAudioFile,
+  AudioVersion,
+  AudioVersionDto,
+  CorrectionRequest,
+  NoteEdit,
+  ProcessingStatus,
 } from '../model/types';
 
 function mapAudioFile(dto: AudioFileDto): AudioFile {
@@ -131,7 +136,6 @@ export async function uploadAudioFile(
     endpoints.audioFiles.upload(projectId),
     formData,
     {
-      headers: { 'Content-Type': 'multipart/form-data' },
       timeout: 120_000,
       onUploadProgress: (event: AxiosProgressEvent) => {
         if (!onProgress) {
@@ -175,6 +179,20 @@ export async function fetchAnalysisNotes(analysisId: string): Promise<NoteSegmen
   );
 
   return Array.isArray(data.items) ? data.items.map(mapNote) : [];
+}
+
+export async function createCorrection(audioFileId: string, analysisId: string, edits: NoteEdit[], outputFormat = 'wav'): Promise<CorrectionRequest> {
+  const { data } = await apiClient.post<{ correction_request_id: string; job_id: string; status: ProcessingStatus }>(
+    endpoints.corrections.create(audioFileId),
+    { analysis_id: analysisId, edits: edits.map((edit) => ({ note_id: edit.noteId, target_midi: edit.targetMidi })), output_format: outputFormat },
+  );
+  return { correctionRequestId: data.correction_request_id, jobId: data.job_id, status: data.status };
+}
+
+export async function fetchVersions(audioFileId: string): Promise<AudioVersion[]> {
+  const { data } = await apiClient.get<AudioVersionDto[] | { items?: AudioVersionDto[] }>(endpoints.versions.list(audioFileId));
+  const items = Array.isArray(data) ? data : data.items ?? [];
+  return items.map((item) => ({ id: item.id, audioFileId: item.audio_file_id, versionNumber: item.version_number, outputFormat: item.output_format, status: item.status, createdAt: item.created_at, updatedAt: item.updated_at }));
 }
 
 export async function fetchProcessingJob(jobId: string): Promise<ProcessingJob> {

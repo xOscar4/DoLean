@@ -21,9 +21,11 @@ export {
   useAnalysisQuery,
   useAudioFileQuery,
   useAudioFilesQuery,
+  useCreateCorrection,
   useDeleteAudioFile,
   useProcessingJobQuery,
   useStartAnalysis,
   useUploadAudioFile,
+  useVersionsQuery,
 } from './use-audio';
 export type * from './types';
