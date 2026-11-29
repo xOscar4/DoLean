@@ -51,7 +51,7 @@ export function ForgotPasswordForm() {
             Instrucciones enviadas
           </AppText>
           <AppText align="center" color={colors.textSecondary} style={styles.successMessage} variant="body">
-            Si el correo <AppText color={colors.text} variant="bodyStrong">{submittedEmail}</AppText> está registrado, recibirás un mensaje con las instrucciones y el código o token de recuperación.
+            Si el correo <AppText color={colors.text} variant="bodyStrong">{submittedEmail}</AppText> está registrado, recibirás un mensaje con un código de 6 dígitos y un enlace para restablecer tu contraseña.
           </AppText>
         </View>
 
@@ -66,8 +66,13 @@ export function ForgotPasswordForm() {
           <Button
             fullWidth
             icon={<KeyRound color={colors.onPrimary} size={18} />}
-            label="Ingresar código o token de recuperación"
-            onPress={() => router.push('/reset-password' as Href)}
+            label="Ingresar código de recuperación"
+            onPress={() =>
+              router.push({
+                pathname: '/reset-password',
+                params: { email: submittedEmail.trim().toLowerCase() },
+              })
+            }
             size="lg"
           />
 

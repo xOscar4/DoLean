@@ -16,6 +16,7 @@ import {
   getTokens,
   refreshSession,
   setTokens,
+  type TokenPair,
 } from '@/shared/api';
 import {
   beginSession,
@@ -25,9 +26,15 @@ import {
   onSessionExpired,
 } from '@/shared/lib';
 
-import { fetchProfile, loginRequest, logoutRequest, registerRequest } from '../api';
+import {
+  fetchProfile,
+  loginRequest,
+  logoutRequest,
+  registerRequest,
+  verifyEmailRequest,
+} from '../api';
 import { getStoredUser, removeStoredUser, saveStoredUser } from './user-snapshot';
-import type { AuthContextValue, AuthStatus, AuthUser } from './types';
+import type { AuthContextValue, AuthStatus, AuthUser, VerifyEmailInput } from './types';
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
@@ -139,12 +146,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   }, [queryClient]);
 
-  const signIn = useCallback(async (email: string, password: string) => {
-    const tokens = await loginRequest({ email, password });
+  /**
+   * Abre la sesión con un par de tokens recién emitido (login o verificación del correo):
+   * guarda los tokens en SecureStore y el resumen del usuario, y marca la sesión como activa.
+   */
+  const startSession = useCallback(async (tokens: TokenPair, email: string) => {
     beginSession();
     await setTokens(buildTokenBundle(tokens));
 
-    const nextUser: AuthUser = { email: email.trim().toLowerCase() };
+    let nextUser: AuthUser = { email: email.trim().toLowerCase() };
+    if (!nextUser.email) {
+      // La verificación por enlace no incluye el correo: se obtiene del perfil.
+      try {
+        const profile = await fetchProfile();
+        nextUser = {
+          id: profile.userId,
+          email: profile.email,
+          role: profile.role,
+          isActive: profile.isActive,
+        };
+      } catch {
+        // Sin perfil se continúa: la restauración de la sesión lo actualizará más tarde.
+      }
+    }
     await saveStoredUser(nextUser);
 
     if (mounted.current) {
@@ -153,13 +177,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const signIn = useCallback(
+    async (email: string, password: string) => {
+      const tokens = await loginRequest({ email, password });
+      await startSession(tokens, email);
+    },
+    [startSession],
+  );
+
   const signUp = useCallback(async (email: string, password: string) => {
-    // SB-001: El registro solo crea la cuenta en el backend.
-    // No se inicia sesión automáticamente ni se guardan tokens.
-    // El usuario debe iniciar sesión manualmente con sus credenciales.
+    // El registro solo crea la cuenta y no guarda tokens. Si el backend exige verificar el
+    // correo (verification_required), la sesión se abre después, al verificar el código.
     const summary = await registerRequest({ email, password });
     return summary;
   }, []);
+
+  const verifyEmail = useCallback(
+    async (input: VerifyEmailInput) => {
+      // El backend devuelve una sesión al verificar el correo, igual que el login.
+      const tokens = await verifyEmailRequest(input);
+      await startSession(tokens, 'email' in input ? input.email : '');
+    },
+    [startSession],
+  );
 
   const signOut = useCallback(async () => {
     const tokens = await getTokens();
@@ -186,9 +226,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       signIn,
       signUp,
+      verifyEmail,
       signOut,
     }),
-    [signIn, signOut, signUp, status, user],
+    [signIn, signOut, signUp, status, user, verifyEmail],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

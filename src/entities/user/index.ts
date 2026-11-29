@@ -5,11 +5,21 @@ export {
   loginRequest,
   logoutRequest,
   registerRequest,
+  resendVerificationRequest,
   resetPasswordRequest,
   updateProfile,
+  verifyEmailRequest,
 } from './api';
 export { AuthProvider, useAuth } from './model/auth-context';
-export { profileKeys, useProfileQuery } from './model';
+export {
+  AUTH_CODE_LENGTH,
+  extractLinkToken,
+  isAuthCode,
+  isLinkToken,
+  LINK_TOKEN_MIN_LENGTH,
+  profileKeys,
+  useProfileQuery,
+} from './model';
 export type {
   ChangePasswordInput,
   Profile,
@@ -23,7 +33,10 @@ export type {
   LoginInput,
   MessageResponseDto,
   RegisterInput,
+  RegisterResponseDto,
+  ResendVerificationInput,
   ResetPasswordInput,
   UserSummaryDto,
+  VerifyEmailInput,
 } from './model/types';
 export { UserAvatar } from './ui';

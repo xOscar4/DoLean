@@ -17,6 +17,7 @@ export function RegisterForm() {
   const { signUp } = useAuth();
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [successMessage, setSuccessMessage] = useState('');
 
   const {
     control,
@@ -32,10 +33,19 @@ export function RegisterForm() {
     setServerError(null);
 
     try {
-      await signUp(values.email, values.password);
-      // SB-001: Registro exitoso. No se inicia sesión automáticamente.
-      // Se muestra la confirmación al usuario para que inicie sesión manualmente.
+      const result = await signUp(values.email, values.password);
       reset();
+      if (result.verification_required) {
+        // El backend envió un código al correo: se continúa en la pantalla de verificación.
+        router.replace({
+          pathname: '/verify-email',
+          params: { email: result.email, sent: '1' },
+        });
+        return;
+      }
+      // Sin verificación obligatoria, el usuario inicia sesión manualmente. Se muestra el
+      // mensaje del backend, que indica en qué modo está (p. ej. «ya puedes iniciar sesión»).
+      setSuccessMessage(result.message?.trim() ?? '');
       setIsSuccess(true);
     } catch (error) {
       setServerError(getErrorMessage(error));
@@ -51,10 +61,10 @@ export function RegisterForm() {
 
         <View style={styles.successTextWrap}>
           <AppText align="center" style={styles.successTitle} variant="subtitle">
-            ¡Cuenta creada con éxito!
+            Cuenta creada
           </AppText>
           <AppText align="center" color={colors.textSecondary} style={styles.successMessage} variant="body">
-            ¡Cuenta creada con éxito! Ahora inicia sesión con tus credenciales para continuar.
+            {successMessage || 'Ahora inicia sesión con tus credenciales para continuar.'}
           </AppText>
         </View>
 

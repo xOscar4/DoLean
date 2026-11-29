@@ -1,4 +1,11 @@
 export { AuthProvider, useAuth } from './auth-context';
+export {
+  AUTH_CODE_LENGTH,
+  extractLinkToken,
+  isAuthCode,
+  isLinkToken,
+  LINK_TOKEN_MIN_LENGTH,
+} from './auth-code';
 export type {
   AuthContextValue,
   AuthStatus,

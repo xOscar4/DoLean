@@ -8,17 +8,43 @@ import type {
   LoginInput,
   MessageResponseDto,
   RegisterInput,
+  RegisterResponseDto,
+  ResendVerificationInput,
   ResetPasswordInput,
-  UserSummaryDto,
+  VerifyEmailInput,
 } from '../model/types';
+
+function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
 
 export async function loginRequest(input: LoginInput): Promise<TokenPair> {
   const { data } = await apiClient.post<TokenPair>(endpoints.auth.login, input);
   return data;
 }
 
-export async function registerRequest(input: RegisterInput): Promise<UserSummaryDto> {
-  const { data } = await apiClient.post<UserSummaryDto>(endpoints.auth.register, input);
+export async function registerRequest(input: RegisterInput): Promise<RegisterResponseDto> {
+  const { data } = await apiClient.post<RegisterResponseDto>(endpoints.auth.register, input);
+  return data;
+}
+
+/** Verifica el correo con el código o con el token del enlace. Devuelve una sesión, igual que el login. */
+export async function verifyEmailRequest(input: VerifyEmailInput): Promise<TokenPair> {
+  const body =
+    'token' in input
+      ? { token: input.token.trim() }
+      : { email: normalizeEmail(input.email), code: input.code.trim() };
+  const { data } = await apiClient.post<TokenPair>(endpoints.auth.verifyEmail, body);
+  return data;
+}
+
+/** La respuesta es siempre la misma (no revela si la cuenta existe); el backend limita a un envío por minuto. */
+export async function resendVerificationRequest(
+  input: ResendVerificationInput,
+): Promise<MessageResponseDto> {
+  const { data } = await apiClient.post<MessageResponseDto>(endpoints.auth.resendVerification, {
+    email: normalizeEmail(input.email),
+  });
   return data;
 }
 
@@ -27,7 +53,7 @@ export async function forgotPasswordRequest(
 ): Promise<MessageResponseDto> {
   const { data } = await apiClient.post<MessageResponseDto>(
     endpoints.auth.forgotPassword,
-    { email: input.email.trim().toLowerCase() },
+    { email: normalizeEmail(input.email) },
   );
   return data;
 }
@@ -35,13 +61,15 @@ export async function forgotPasswordRequest(
 export async function resetPasswordRequest(
   input: ResetPasswordInput,
 ): Promise<MessageResponseDto> {
-  const { data } = await apiClient.post<MessageResponseDto>(
-    endpoints.auth.resetPassword,
-    {
-      token: input.token.trim(),
-      new_password: input.new_password,
-    },
-  );
+  const body =
+    'token' in input
+      ? { token: input.token.trim(), new_password: input.new_password }
+      : {
+          email: normalizeEmail(input.email),
+          code: input.code.trim(),
+          new_password: input.new_password,
+        };
+  const { data } = await apiClient.post<MessageResponseDto>(endpoints.auth.resetPassword, body);
   return data;
 }
 

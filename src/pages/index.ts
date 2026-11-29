@@ -8,4 +8,5 @@ export { ProjectDetailPage } from './project-detail';
 export { ProjectsPage } from './projects';
 export { RegisterPage } from './register';
 export { ResetPasswordPage } from './reset-password';
+export { VerifyEmailPage } from './verify-email';
 export { VersionsPage } from './versions';

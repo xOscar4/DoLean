@@ -1,12 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Link } from 'expo-router';
+import { Link, router } from 'expo-router';
 import { ArrowRight, Lock, Mail } from 'lucide-react-native';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { useAuth } from '@/entities/user';
-import { getErrorMessage } from '@/shared/api';
+import { resendVerificationRequest, useAuth } from '@/entities/user';
+import { normalizeApiError } from '@/shared/api';
 import { colors } from '@/shared/theme';
 import { AppText, Button, InlineAlert, Input } from '@/shared/ui';
 
@@ -31,7 +31,19 @@ export function LoginForm() {
     try {
       await signIn(values.email, values.password);
     } catch (error) {
-      setServerError(getErrorMessage(error));
+      const appError = normalizeApiError(error);
+      if (appError.code === 'email_not_verified') {
+        // El código anterior pudo caducar: se pide uno nuevo y se abre la verificación.
+        // El backend responde siempre igual y limita los envíos a uno por minuto.
+        await resendVerificationRequest({ email: values.email }).catch(() => undefined);
+        router.push({
+          pathname: '/verify-email',
+          params: { email: values.email.trim().toLowerCase(), sent: '1' },
+        });
+        return;
+      }
+      // Incluye 429 (cuenta bloqueada temporalmente): el backend indica cuántos minutos esperar.
+      setServerError(appError.message);
     }
   });
 

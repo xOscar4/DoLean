@@ -5,6 +5,7 @@ import {
   KeyRound,
   Lock,
   LogIn,
+  Mail,
   RotateCcw,
 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
@@ -17,14 +18,21 @@ import { getErrorMessage } from '@/shared/api';
 import { colors } from '@/shared/theme';
 import { AppText, Button, Card, InlineAlert, Input } from '@/shared/ui';
 
-import { resetPasswordSchema, type ResetPasswordFormValues } from '../model';
+import {
+  buildResetPasswordInput,
+  resetPasswordSchema,
+  type ResetPasswordFormValues,
+} from '../model';
 
 export function ResetPasswordForm() {
-  const params = useLocalSearchParams<{ token?: string }>();
+  const params = useLocalSearchParams<{ token?: string; email?: string }>();
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSuccess, setIsSuccess] = useState(false);
 
+  // Con ?token= la pantalla se abrió desde el enlace del correo: no hace falta pedir el código.
   const initialToken = typeof params.token === 'string' ? params.token.trim() : '';
+  const initialEmail = typeof params.email === 'string' ? params.email.trim() : '';
+  const fromLink = initialToken.length > 0;
 
   const {
     control,
@@ -35,7 +43,8 @@ export function ResetPasswordForm() {
   } = useForm<ResetPasswordFormValues>({
     resolver: zodResolver(resetPasswordSchema),
     defaultValues: {
-      token: initialToken,
+      email: initialEmail,
+      code: initialToken,
       newPassword: '',
       confirmPassword: '',
     },
@@ -43,7 +52,7 @@ export function ResetPasswordForm() {
 
   useEffect(() => {
     if (initialToken) {
-      setValue('token', initialToken);
+      setValue('code', initialToken);
     }
   }, [initialToken, setValue]);
 
@@ -51,10 +60,7 @@ export function ResetPasswordForm() {
     setServerError(null);
 
     try {
-      await resetPasswordRequest({
-        token: values.token,
-        new_password: values.newPassword,
-      });
+      await resetPasswordRequest(buildResetPasswordInput(values));
       // SB-001: Contraseña restablecida con éxito. No se inicia sesión automáticamente ni se guardan tokens.
       reset();
       setIsSuccess(true);
@@ -104,25 +110,58 @@ export function ResetPasswordForm() {
 
   return (
     <View style={styles.form}>
-      <Controller
-        control={control}
-        name="token"
-        render={({ field: { onBlur, onChange, value }, fieldState: { error } }) => (
-          <Input
-            autoCapitalize="none"
-            autoCorrect={false}
-            error={error?.message}
-            hint="Pega el token recibido por correo (Mailpit en desarrollo)."
-            label="Código o token de recuperación"
-            leftIcon={<KeyRound color={colors.textMuted} size={18} />}
-            onBlur={onBlur}
-            onChangeText={onChange}
-            placeholder="Ej. d5f1b8..."
-            returnKeyType="next"
-            value={value}
+      {fromLink ? (
+        <InlineAlert
+          message="Abriste el enlace de recuperación del correo. Define tu nueva contraseña."
+          tone="info"
+        />
+      ) : (
+        <>
+          <Controller
+            control={control}
+            name="email"
+            render={({ field: { onBlur, onChange, value }, fieldState: { error } }) => (
+              <Input
+                autoCapitalize="none"
+                autoComplete="email"
+                autoCorrect={false}
+                error={error?.message}
+                keyboardType="email-address"
+                label="Correo electrónico"
+                leftIcon={<Mail color={colors.textMuted} size={18} />}
+                onBlur={onBlur}
+                onChangeText={onChange}
+                placeholder="tu@correo.com"
+                returnKeyType="next"
+                textContentType="emailAddress"
+                value={value}
+              />
+            )}
           />
-        )}
-      />
+
+          <Controller
+            control={control}
+            name="code"
+            render={({ field: { onBlur, onChange, value }, fieldState: { error } }) => (
+              <Input
+                autoCapitalize="none"
+                autoComplete="one-time-code"
+                autoCorrect={false}
+                error={error?.message}
+                hint="Escribe el código de 6 dígitos del correo. También puedes pegar el enlace completo."
+                label="Código de recuperación"
+                leftIcon={<KeyRound color={colors.textMuted} size={18} />}
+                onBlur={onBlur}
+                onChangeText={onChange}
+                placeholder="123456"
+                returnKeyType="next"
+                textContentType="oneTimeCode"
+                value={value}
+              />
+            )}
+          />
+        </>
+      )}
 
       <Controller
         control={control}

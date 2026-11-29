@@ -23,7 +23,7 @@ export function ResetPasswordPage() {
           </Link>
         </View>
       }
-      subtitle="Ingresa el token recibido y define una contraseña segura de mínimo 8 caracteres."
+      subtitle="Ingresa el código de 6 dígitos que recibiste por correo y define una contraseña segura de mínimo 8 caracteres."
       title="Nueva contraseña"
     >
       <ResetPasswordForm />

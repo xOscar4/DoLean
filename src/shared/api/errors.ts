@@ -104,6 +104,10 @@ function fallbackMessage(status?: number): string {
     return 'Revisa los datos ingresados e inténtalo de nuevo.';
   }
 
+  if (status === 429) {
+    return 'Demasiados intentos seguidos. Espera unos minutos antes de volver a intentarlo.';
+  }
+
   if (status >= 500) {
     return 'El servidor tuvo un problema. Inténtalo de nuevo en unos minutos.';
   }
