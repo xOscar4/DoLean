@@ -3,7 +3,7 @@ import { AudioLines } from 'lucide-react-native';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInUp } from 'react-native-reanimated';
 
-import { colors, gradients, radii } from '@/shared/theme';
+import { colors, gradients, radii, spacing } from '@/shared/theme';
 import { AppText, Screen, Waveform } from '@/shared/ui';
 
 export function BootScreen() {
@@ -22,7 +22,8 @@ export function BootScreen() {
         </Animated.View>
 
         <Animated.View entering={FadeInUp.delay(120).duration(450)} style={styles.textBlock}>
-          <AppText align="center" variant="display">
+          {/* Se muestra mientras cargan las fuentes: usa la del sistema, no Poppins. */}
+          <AppText align="center" style={styles.systemTitle} variant="display">
             DoLean
           </AppText>
           <AppText align="center" color={colors.textMuted} variant="body">
@@ -41,10 +42,14 @@ export function BootScreen() {
 }
 
 const styles = StyleSheet.create({
+  systemTitle: {
+    fontFamily: undefined,
+    fontWeight: '700',
+  },
   container: {
     alignItems: 'center',
     flex: 1,
-    gap: 22,
+    gap: spacing.xxl,
     justifyContent: 'center',
   },
   logoWrap: {
@@ -62,7 +67,7 @@ const styles = StyleSheet.create({
     width: 72,
   },
   textBlock: {
-    gap: 6,
+    gap: spacing.sm,
   },
   wave: {
     marginTop: 6,

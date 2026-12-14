@@ -15,7 +15,7 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 
-import { colors, gradients, radii } from '@/shared/theme';
+import { colors, gradients, radii, spacing } from '@/shared/theme';
 
 import { AppText } from './text';
 
@@ -33,7 +33,8 @@ interface ButtonProps extends Omit<PressableProps, 'style' | 'children'> {
 }
 
 const heightBySize: Record<ButtonSize, number> = {
-  sm: 40,
+  // Mínimo táctil recomendado: 44 × 44 px.
+  sm: 44,
   md: 52,
   lg: 58,
 };
@@ -141,7 +142,7 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: 8,
+    gap: spacing.sm,
     overflow: 'hidden',
   },
   fullWidth: {

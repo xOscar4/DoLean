@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 
 import { useAuth } from '@/entities/user';
-import { colors, radii } from '@/shared/theme';
+import { colors, radii, spacing } from '@/shared/theme';
 import { AppText, ConfirmDialog } from '@/shared/ui';
 
 interface LogoutButtonProps {
@@ -66,7 +66,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     borderWidth: 1,
     flexDirection: 'row',
-    gap: 8,
+    gap: spacing.sm,
     height: 42,
     justifyContent: 'center',
     width: 42,

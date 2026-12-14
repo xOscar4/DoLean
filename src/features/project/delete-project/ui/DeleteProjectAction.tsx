@@ -12,9 +12,15 @@ import { useDeleteProject } from '../model';
 interface DeleteProjectActionProps {
   project: Project;
   onDeleted?: () => void;
+  /** Solo el icono (p. ej. en la cabecera del proyecto). */
+  iconOnly?: boolean;
 }
 
-export function DeleteProjectAction({ project, onDeleted }: DeleteProjectActionProps) {
+export function DeleteProjectAction({
+  project,
+  onDeleted,
+  iconOnly = false,
+}: DeleteProjectActionProps) {
   const [visible, setVisible] = useState(false);
   const mutation = useDeleteProject();
 
@@ -46,13 +52,23 @@ export function DeleteProjectAction({ project, onDeleted }: DeleteProjectActionP
 
   return (
     <>
-      <Button
-        fullWidth
-        icon={<Trash2 color={colors.danger} size={18} />}
-        label="Eliminar proyecto"
-        onPress={open}
-        variant="danger"
-      />
+      {iconOnly ? (
+        <Button
+          accessibilityLabel="Eliminar proyecto"
+          icon={<Trash2 color={colors.danger} size={16} />}
+          onPress={open}
+          size="sm"
+          variant="glass"
+        />
+      ) : (
+        <Button
+          fullWidth
+          icon={<Trash2 color={colors.danger} size={18} />}
+          label="Eliminar proyecto"
+          onPress={open}
+          variant="danger"
+        />
+      )}
 
       <ConfirmDialog
         confirmLabel="Eliminar"

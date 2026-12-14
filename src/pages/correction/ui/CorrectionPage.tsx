@@ -1,6 +1,8 @@
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import {
   AudioLines,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Music2,
   Pause,
@@ -8,15 +10,15 @@ import {
   RotateCcw,
   Search,
   SlidersHorizontal,
-  Sparkles,
   Wand2,
 } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import {
   IN_TUNE_CENTS,
   useAnalysisQuery,
+  useAudioFileQuery,
   useProcessingJobQuery,
   type ProcessingJob,
 } from '@/entities/audio';
@@ -33,6 +35,7 @@ import {
   type CorrectionSettings,
   type CorrectionTracking,
 } from '@/entities/correction';
+import { useAudioFilePlayback } from '@/features/audio';
 import {
   AutoCorrectionPanel,
   buildDefaultSelection,
@@ -42,26 +45,33 @@ import {
   getCorrectableNotes,
   isOutOfTune,
   MAX_CORRECTION_EDITS,
+  NotePianoRollEditor,
   NoteSelectionList,
   selectionFromEdits,
   type CorrectionSelection,
+  type PianoRollPlayback,
 } from '@/features/correction';
 import { getErrorMessage, normalizeApiError } from '@/shared/api';
 import { formatRelativeDate } from '@/shared/lib';
-import { colors, radii } from '@/shared/theme';
+import { colors, radii, spacing } from '@/shared/theme';
 import {
   AppText,
   Button,
   Card,
   EmptyState,
   ErrorState,
+  InfoButton,
   InlineAlert,
   LoadingState,
   Screen,
-  SectionHeader,
   SegmentedControl,
 } from '@/shared/ui';
 import { PageHeader } from '@/widgets/app-header';
+
+import { CorrectionHero } from './components/CorrectionHero';
+import { TrackingHero } from './components/TrackingHero';
+import { ModePicker } from './components/ModePicker';
+import { StepHeader } from './components/StepHeader';
 
 /** Sin respuesta del procesador tras 2 min en cola: se avisa de un posible atasco. */
 const STALL_WARNING_MS = 2 * 60_000;
@@ -69,17 +79,29 @@ const STALL_WARNING_MS = 2 * 60_000;
 const STALL_FORGET_MS = 10 * 60_000;
 const CLOCK_TICK_MS = 10_000;
 
-const NO_CANCEL_MESSAGE =
-  'Esto no cancela el procesamiento en el servidor; DoLean no ofrece cancelar una corrección iniciada.';
-
 type FormMode = 'auto' | 'manual';
 
-const MODE_OPTIONS = [
-  { value: 'auto', label: 'Automática' },
-  { value: 'manual', label: 'Manual' },
+
+type EditorView = 'roll' | 'list';
+
+/** Dos vistas sobre la misma selección: el piano roll táctil y la lista accesible con − / +. */
+const VIEW_OPTIONS = [
+  { value: 'roll', label: 'Piano roll' },
+  { value: 'list', label: 'Lista' },
 ] as const;
 
 const DEFAULT_AUTO: AutoCorrection = { scale: 'detected', minShiftCents: 10 };
+
+/** Resumen de los ajustes para la cabecera plegada: "Fuerza 100 % · natural · 60 ms". */
+function describeSettings(settings: CorrectionSettings): string {
+  const parts = [`Fuerza ${Math.round(settings.strength * 100)} %`];
+  parts.push(settings.retuneSpeedMs === null ? 'natural' : `retune ${settings.retuneSpeedMs} ms`);
+  parts.push(`transición ${settings.transitionMs} ms`);
+  if (settings.humanize > 0) {
+    parts.push(`humanizar ${Math.round(settings.humanize * 100)} %`);
+  }
+  return parts.join(' · ');
+}
 
 /** Resumen corto de lo que se pidió, para el seguimiento y los envíos sin confirmar. */
 function describeRequest(edits: readonly unknown[] | undefined, auto: AutoCorrection | undefined): string {
@@ -139,6 +161,24 @@ export function CorrectionPage() {
 
   const analysisQuery = useAnalysisQuery(analysisId);
   const analysis = analysisQuery.data;
+  // Grabación original para escucharla sobre el piano roll mientras se edita.
+  const audioFileQuery = useAudioFileQuery(analysis?.audioFileId);
+  const playback = useAudioFilePlayback(audioFileQuery.data);
+  const rollPlayback: PianoRollPlayback | undefined = audioFileQuery.data
+    ? {
+        isPlaying: playback.isPlaying,
+        isLoading: playback.isLoading,
+        currentTime: playback.currentTime,
+        duration: playback.duration,
+        error: playback.error,
+        onToggle: () => {
+          void playback.toggle();
+        },
+        onPlayFrom: (seconds) => {
+          void playback.playFrom(seconds);
+        },
+      }
+    : undefined;
   const {
     tracking,
     unconfirmed,
@@ -212,6 +252,10 @@ export function CorrectionPage() {
   const [autoConfig, setAutoConfig] = useState<AutoCorrection>(DEFAULT_AUTO);
   const [settings, setSettings] = useState<CorrectionSettings>(DEFAULT_CORRECTION_SETTINGS);
   const [selection, setSelection] = useState<CorrectionSelection | null>(null);
+  const [editorView, setEditorView] = useState<EditorView>('roll');
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  // Mientras se arrastra una nota en el piano roll, la pantalla no debe desplazarse.
+  const [rollInteracting, setRollInteracting] = useState(false);
   const correctableNotes = useMemo(
     () => getCorrectableNotes(analysis?.notes ?? []),
     [analysis?.notes],
@@ -346,72 +390,77 @@ export function CorrectionPage() {
 
     return (
       <>
-        <Card style={styles.card} variant="surface">
-          <View style={styles.cardHeader}>
-            {isJobActive && !isPaused ? (
-              <ActivityIndicator color={colors.info} size="small" />
-            ) : null}
-            <AppText style={styles.flex} variant="bodyStrong">
-              {getTrackingTitle(jobStatus, isPaused)}
-            </AppText>
-          </View>
-
-          <AppText color={colors.textMuted} variant="caption">
-            Solicitada {formatRelativeDate(tracking.createdAt)}
-            {requestSummary ? ` · ${requestSummary}` : ''}
-          </AppText>
-
+        <TrackingHero
+          paused={isPaused}
+          status={jobStatus}
+          subtitle={`Solicitada ${formatRelativeDate(tracking.createdAt)}${
+            requestSummary ? ` · ${requestSummary}` : ''
+          }`}
+          title={getTrackingTitle(jobStatus, isPaused)}
+        >
           <CorrectionProgress
             errorMessage={job?.errorMessage}
             live={!isPaused}
             status={jobStatus}
           />
+        </TrackingHero>
 
-          {isPaused ? (
+        {isPaused ? (
+          <InlineAlert
+            message={
+              jobStatus
+                ? 'No estamos consultando el servidor. El último estado conocido se muestra arriba.'
+                : 'No estamos consultando el servidor.'
+            }
+            tone="info"
+          />
+        ) : null}
+
+        {jobQuery.isError && !jobNotFound && !isPaused ? (
+          <>
             <InlineAlert
-              message={
-                jobStatus
-                  ? 'No estamos consultando el servidor. El último estado conocido se muestra arriba.'
-                  : 'No estamos consultando el servidor.'
-              }
-              tone="info"
+              message={`No pudimos consultar el estado. ${getErrorMessage(jobQuery.error)}`}
             />
-          ) : null}
-
-          {jobQuery.isError && !jobNotFound && !isPaused ? (
-            <>
-              <InlineAlert
-                message={`No pudimos consultar el estado. ${getErrorMessage(jobQuery.error)}`}
-              />
-              <Button
-                label="Reintentar consulta"
-                loading={jobQuery.isFetching}
-                onPress={() => {
-                  void jobQuery.refetch();
-                }}
-                size="sm"
-                variant="secondary"
-              />
-            </>
-          ) : null}
-
-          {showStallWarning ? (
-            <InlineAlert
-              message="El servidor aún no ha empezado a procesar. Es posible que el procesador de correcciones no esté activo."
-              tone="warning"
+            <Button
+              label="Reintentar consulta"
+              loading={jobQuery.isFetching}
+              onPress={() => {
+                void jobQuery.refetch();
+              }}
+              size="sm"
+              variant="secondary"
             />
-          ) : null}
+          </>
+        ) : null}
 
-          {isJobActive && !isPaused && !jobQuery.isError ? (
-            <InlineAlert
-              message="Actualizamos el estado cada 2 segundos. Puedes salir de esta pantalla: al volver se recupera el seguimiento."
-              tone="info"
-            />
-          ) : null}
-        </Card>
+        {showStallWarning ? (
+          <InlineAlert
+            message="El servidor aún no ha empezado a procesar. Es posible que el procesador de correcciones no esté activo."
+            tone="warning"
+          />
+        ) : null}
 
         {isJobActive ? (
-          <Card style={styles.card} variant="soft">
+          <View style={styles.trackingInfo}>
+            {!isPaused && !jobQuery.isError ? (
+              <View style={styles.infoRow}>
+                <View style={styles.infoIcon}>
+                  <Clock color={colors.info} size={16} />
+                </View>
+                <AppText color={colors.textSecondary} style={styles.flex} variant="caption">
+                  Se actualiza solo. Puedes salir y volver cuando quieras.
+                </AppText>
+                <InfoButton
+                  paragraphs={[
+                    'La app consulta el estado del trabajo cada 2 segundos. Si sales de esta pantalla, al volver retoma el seguimiento.',
+                    '«Dejar de seguir» solo detiene esas consultas: la corrección continúa en el servidor. DoLean no permite cancelar una corrección ya iniciada.',
+                    'Al terminar se crea una versión nueva del audio; tu grabación original no se modifica.',
+                  ]}
+                  title="¿Cómo funciona el seguimiento?"
+                />
+              </View>
+            ) : null}
+
             {isPaused ? (
               <Button
                 fullWidth
@@ -429,9 +478,6 @@ export function CorrectionPage() {
                 variant="secondary"
               />
             )}
-            <AppText color={colors.textMuted} variant="caption">
-              {NO_CANCEL_MESSAGE}
-            </AppText>
 
             {canForget ? (
               <Button
@@ -442,20 +488,17 @@ export function CorrectionPage() {
                 variant="danger"
               />
             ) : null}
-          </Card>
+          </View>
         ) : null}
 
         {jobStatus === 'completed' ? (
           <>
-            <InlineAlert
-              message="Versión corregida creada en el servidor."
-              tone="success"
-            />
             <Button
               fullWidth
-              icon={<AudioLines color={colors.onPrimary} size={16} />}
+              icon={<AudioLines color={colors.onPrimary} size={18} />}
               label="Escuchar y comparar"
               onPress={() => openVersions(tracking.audioFileId)}
+              size="lg"
             />
             <Button
               fullWidth
@@ -628,98 +671,145 @@ export function CorrectionPage() {
     const isManual = formMode === 'manual';
     const submitLabel = isManual
       ? selectedCount > 0
-        ? `Solicitar corrección (${selectedCount})`
-        : 'Solicitar corrección'
+        ? `Corregir ${selectedCount} ${selectedCount === 1 ? 'nota' : 'notas'}`
+        : 'Corregir afinación'
       : 'Corregir automáticamente';
 
     return (
       <>
-        <Card style={styles.card} variant="highlight">
-          <View style={styles.cardHeader}>
-            <View style={styles.headerIcon}>
-              {isManual ? (
-                <Sparkles color={colors.primary} size={18} />
-              ) : (
-                <Wand2 color={colors.primary} size={18} />
-              )}
-            </View>
-            <AppText style={styles.flex} variant="bodyStrong">
-              {isManual ? 'Elige las notas y su semitono objetivo' : 'Corrección automática por escala'}
-            </AppText>
-          </View>
-          <SegmentedControl
-            accessibilityLabel="Modo de corrección"
+        <CorrectionHero
+          fileName={audioFileQuery.data?.originalFilename ?? null}
+          keyLabel={analysis.keyLabel}
+          noteCount={correctableNotes.length}
+          outOfTuneCount={outOfTuneCount}
+          score={analysis.tuningScore}
+        />
+
+        {/* Paso 1: modo de corrección. */}
+        <View style={styles.step}>
+          <StepHeader step={1} title="¿Cómo quieres corregir?" />
+          <ModePicker
             disabled={createCorrection.isPending}
             onChange={(next) => {
               setFormMode(next);
               createCorrection.reset();
             }}
-            options={MODE_OPTIONS}
             value={formMode}
           />
-          <AppText color={colors.textMuted} variant="caption">
-            {isManual
-              ? `Por defecto se seleccionan las notas con más de ±${IN_TUNE_CENTS} ¢ de desviación y se propone el semitono temperado más cercano. Usa − / + para cambiar el objetivo.`
-              : 'El servidor decide el objetivo de cada nota según la escala elegida. No tienes que seleccionar notas.'}{' '}
-            Se genera una nueva versión WAV; el audio original no se modifica.
-          </AppText>
-        </Card>
+        </View>
 
-        {isManual ? (
-          <>
-            {outOfTuneCount > MAX_CORRECTION_EDITS && selection === null ? (
-              <InlineAlert
-                message={`Hay ${outOfTuneCount} notas desafinadas. Cada solicitud admite como máximo ${MAX_CORRECTION_EDITS}: se seleccionaron las primeras en orden temporal. Para corregirlas todas, usa el modo automático.`}
-                tone="info"
-              />
-            ) : null}
+        {/* Paso 2: notas (manual) o escala (automática). */}
+        <View style={styles.step}>
+          {isManual ? (
+            <StepHeader
+              right={
+                <View style={styles.countPill}>
+                  <AppText color={colors.primary} variant="label">
+                    {selectedCount}/{MAX_CORRECTION_EDITS}
+                  </AppText>
+                </View>
+              }
+              step={2}
+              subtitle={`Ya marcamos las desviadas más de ±${IN_TUNE_CENTS} ¢. Arrástralas para cambiar su objetivo.`}
+              title="Elige las notas"
+            />
+          ) : (
+            <StepHeader
+              step={2}
+              subtitle="El servidor elige el objetivo de cada nota según la escala."
+              title="Elige la escala"
+            />
+          )}
 
-            <View style={styles.section}>
-              <SectionHeader
-                subtitle={`${correctableNotes.length} ${
-                  correctableNotes.length === 1 ? 'nota con tono detectado' : 'notas con tono detectado'
-                }`}
-                title="Notas"
-              />
-              <Card style={styles.card} variant="surface">
-                <NoteSelectionList
-                  disabled={createCorrection.isPending}
-                  notes={correctableNotes}
-                  onSelectionChange={setSelection}
-                  selection={currentSelection}
+          {isManual && outOfTuneCount > MAX_CORRECTION_EDITS && selection === null ? (
+            <InlineAlert
+              message={`Hay ${outOfTuneCount} notas desafinadas. Cada solicitud admite como máximo ${MAX_CORRECTION_EDITS}: se seleccionaron las primeras en orden temporal. Para corregirlas todas, usa el modo automático.`}
+              tone="info"
+            />
+          ) : null}
+
+          <Card style={styles.card} variant="surface">
+            {isManual ? (
+              <>
+                <SegmentedControl
+                  accessibilityLabel="Vista del editor de notas"
+                  onChange={setEditorView}
+                  options={VIEW_OPTIONS}
+                  value={editorView}
                 />
-              </Card>
-            </View>
-          </>
-        ) : (
-          <Card style={styles.card} variant="surface">
-            <AutoCorrectionPanel
-              analysisId={analysis.id}
-              disabled={createCorrection.isPending}
-              onChange={(next) => {
-                setAutoConfig(next);
-                createCorrection.reset();
-              }}
-              value={autoConfig}
-            />
+                {editorView === 'roll' ? (
+                  <NotePianoRollEditor
+                    disabled={createCorrection.isPending}
+                    notes={correctableNotes}
+                    onInteractionChange={setRollInteracting}
+                    onSelectionChange={setSelection}
+                    playback={rollPlayback}
+                    selection={currentSelection}
+                  />
+                ) : (
+                  <NoteSelectionList
+                    disabled={createCorrection.isPending}
+                    notes={correctableNotes}
+                    onSelectionChange={setSelection}
+                    selection={currentSelection}
+                  />
+                )}
+              </>
+            ) : (
+              <AutoCorrectionPanel
+                analysisId={analysis.id}
+                disabled={createCorrection.isPending}
+                onChange={(next) => {
+                  setAutoConfig(next);
+                  createCorrection.reset();
+                }}
+                value={autoConfig}
+              />
+            )}
           </Card>
-        )}
+        </View>
 
-        <View style={styles.section}>
-          <SectionHeader subtitle="Cómo suena la corrección" title="Ajustes" />
+        {/* Paso 3: cómo suena (plegado por defecto). */}
+        <View style={styles.step}>
+          <StepHeader step={3} title="Ajusta cómo suena" subtitle="Opcional" />
           <Card style={styles.card} variant="surface">
-            <View style={styles.cardHeader}>
-              <SlidersHorizontal color={colors.textMuted} size={16} />
-              <AppText color={colors.textMuted} style={styles.flex} variant="caption">
-                Los valores por defecto (100 %, normal, natural, sin humanizar) dan una corrección
-                completa que conserva el vibrato.
-              </AppText>
-            </View>
-            <CorrectionSettingsPanel
-              disabled={createCorrection.isPending}
-              onChange={setSettings}
-              value={settings}
-            />
+            <Pressable
+              accessibilityHint="Muestra u oculta los ajustes de cómo suena la corrección"
+              accessibilityRole="button"
+              accessibilityState={{ expanded: settingsOpen }}
+              onPress={() => setSettingsOpen((open) => !open)}
+              style={styles.cardHeader}
+            >
+              <View style={styles.headerIcon}>
+                <SlidersHorizontal color={colors.primary} size={18} />
+              </View>
+              <View style={styles.flex}>
+                <AppText variant="bodyStrong">
+                  {settingsOpen ? 'Ajustes de la corrección' : 'Valores actuales'}
+                </AppText>
+                <AppText color={colors.textMuted} numberOfLines={1} variant="caption">
+                  {describeSettings(settings)}
+                </AppText>
+              </View>
+              {settingsOpen ? (
+                <ChevronUp color={colors.textMuted} size={18} />
+              ) : (
+                <ChevronDown color={colors.textMuted} size={18} />
+              )}
+            </Pressable>
+            {settingsOpen ? (
+              <>
+                <AppText color={colors.textMuted} variant="caption">
+                  Los valores por defecto (100 %, normal, natural, sin humanizar) dan una
+                  corrección completa que conserva el vibrato.
+                </AppText>
+                <CorrectionSettingsPanel
+                  disabled={createCorrection.isPending}
+                  onChange={setSettings}
+                  value={settings}
+                />
+              </>
+            ) : null}
           </Card>
         </View>
 
@@ -737,19 +827,37 @@ export function CorrectionPage() {
           />
         ) : null}
 
-        <Button
-          disabled={submitLocked || !canSubmit}
-          fullWidth
-          label={submitLabel}
-          loading={createCorrection.isPending}
-          onPress={handleSubmit}
-        />
+        {/* Resumen y envío. */}
+        <View style={styles.submitBox}>
+          <View style={styles.cardHeader}>
+            <Wand2 color={colors.primary} size={18} />
+            <AppText color={colors.textSecondary} style={styles.flex} variant="caption">
+              {isManual
+                ? `Se corregirán ${selectedCount} ${selectedCount === 1 ? 'nota' : 'notas'} · ${describeSettings(settings)}`
+                : `Corrección automática · ${describeSettings(settings)}`}
+            </AppText>
+          </View>
+          <Button
+            disabled={submitLocked || !canSubmit}
+            fullWidth
+            icon={<Wand2 color={colors.onPrimary} size={18} />}
+            label={submitLabel}
+            loading={createCorrection.isPending}
+            onPress={handleSubmit}
+            size="lg"
+          />
+        </View>
       </>
     );
   };
 
   return (
-    <Screen contentContainerStyle={styles.screen} padded scroll>
+    <Screen
+      contentContainerStyle={styles.screen}
+      padded
+      scroll
+      scrollEnabled={!rollInteracting}
+    >
       <PageHeader
         onBack={goToAnalysis}
         subtitle="Solicita una versión con la afinación corregida"
@@ -785,18 +893,18 @@ export function CorrectionPage() {
 
 const styles = StyleSheet.create({
   screen: {
-    gap: 16,
+    gap: spacing.lg,
     paddingBottom: 32,
     paddingTop: 10,
   },
   card: {
-    gap: 12,
+    gap: spacing.md,
     padding: 16,
   },
   cardHeader: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 10,
+    gap: spacing.md,
   },
   headerIcon: {
     alignItems: 'center',
@@ -810,6 +918,44 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   section: {
-    gap: 10,
+    gap: spacing.md,
+  },
+  step: {
+    gap: spacing.md,
+  },
+  trackingInfo: {
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderRadius: radii.xl,
+    borderWidth: 1,
+    gap: spacing.md,
+    padding: 14,
+  },
+  infoRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: spacing.md,
+  },
+  infoIcon: {
+    alignItems: 'center',
+    backgroundColor: colors.infoSoft,
+    borderRadius: 16,
+    height: 32,
+    justifyContent: 'center',
+    width: 32,
+  },
+  countPill: {
+    backgroundColor: colors.primarySoft,
+    borderRadius: radii.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  submitBox: {
+    backgroundColor: colors.surface,
+    borderColor: colors.primaryBorder,
+    borderRadius: radii.xl,
+    borderWidth: 1,
+    gap: spacing.md,
+    padding: 14,
   },
 });

@@ -1,13 +1,15 @@
 import { router, type Href } from 'expo-router';
 import {
+  BarChart3,
   Download,
+  MoreHorizontal,
   Music2,
   Pause,
   Play,
   RotateCcw,
   Share2,
-  Sparkles,
   Trash2,
+  type LucideIcon,
 } from 'lucide-react-native';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
@@ -22,20 +24,65 @@ import {
 } from '@/entities/audio';
 import { getErrorMessage } from '@/shared/api';
 import { formatBytes, formatDuration, formatRelativeDate } from '@/shared/lib';
-import { colors, radii } from '@/shared/theme';
+import { colors, radii, spacing } from '@/shared/theme';
 import {
   AppText,
-  Badge,
   Button,
   Card,
   ConfirmDialog,
   InlineAlert,
+  SheetModal,
   Waveform,
 } from '@/shared/ui';
 
 import { useAudioFilePlayback } from '../../playback';
 import { useDownloadAudio } from '../model/use-download-audio';
 import { useShareAudio } from '../model/use-share-audio';
+
+interface OptionTileProps {
+  icon: LucideIcon;
+  label: string;
+  description: string;
+  tint: string;
+  background: string;
+  onPress: () => void;
+  disabled?: boolean;
+}
+
+/** Ficha de una acción del menú: icono en un círculo de color, nombre y explicación breve. */
+function OptionTile({
+  icon: Icon,
+  label,
+  description,
+  tint,
+  background,
+  onPress,
+  disabled = false,
+}: OptionTileProps) {
+  return (
+    <Pressable
+      accessibilityHint={description}
+      accessibilityLabel={label}
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.tile,
+        pressed && styles.tilePressed,
+        disabled && styles.tileDisabled,
+      ]}
+    >
+      <View style={[styles.tileIcon, { backgroundColor: background }]}>
+        <Icon color={tint} size={20} />
+      </View>
+      <AppText variant="bodyStrong">{label}</AppText>
+      <AppText color={colors.textMuted} numberOfLines={2} variant="caption">
+        {description}
+      </AppText>
+    </Pressable>
+  );
+}
 
 interface AudioFileCardProps {
   audioFile: AudioFile;
@@ -57,6 +104,14 @@ export function AudioFileCard({
   const startAnalysis = useStartAnalysis();
   const deleteAudio = useDeleteAudioFile();
   const [confirmVisible, setConfirmVisible] = useState(false);
+  // Acciones secundarias (descargar, compartir, nuevo análisis, eliminar) en un menú
+  // para que la tarjeta quede compacta.
+  const [menuVisible, setMenuVisible] = useState(false);
+
+  const runFromMenu = (action: () => void) => {
+    setMenuVisible(false);
+    action();
+  };
 
   const openAnalysis = (analysisId: string) => {
     if (onOpenAnalysis) {
@@ -138,8 +193,8 @@ export function AudioFileCard({
               {audioFile.originalFilename}
             </AppText>
             <AppText color={colors.textMuted} numberOfLines={1} variant="caption">
-              {formatDuration(audioFile.durationSeconds)} · {formatBytes(audioFile.sizeBytes)} ·{' '}
-              {formatRelativeDate(audioFile.createdAt)}
+              {formatLabel} · {formatDuration(audioFile.durationSeconds)} ·{' '}
+              {formatBytes(audioFile.sizeBytes)} · {formatRelativeDate(audioFile.createdAt)}
             </AppText>
           </View>
 
@@ -162,22 +217,18 @@ export function AudioFileCard({
           </Pressable>
         </View>
 
-        <View style={styles.metaRow}>
-          <Badge label={formatLabel} tone="neutral" />
-          {analysisLink ? <Badge label="Análisis solicitado" tone="accent" /> : null}
-        </View>
-
-        <Waveform
-          animated={playback.isPlaying}
-          bars={28}
-          color={playback.isPlaying ? colors.accent : colors.primary}
-          height={22}
-          style={styles.wave}
-        />
-
-        {playback.duration > 0 ? (
-          <View style={styles.progressTrack}>
-            <View style={[styles.progressFill, { width: `${playback.progress * 100}%` }]} />
+        {playback.isPlaying || playback.progress > 0 ? (
+          <View style={styles.playing}>
+            <Waveform
+              animated={playback.isPlaying}
+              bars={28}
+              color={colors.accent}
+              height={18}
+              style={styles.wave}
+            />
+            <View style={styles.progressTrack}>
+              <View style={[styles.progressFill, { width: `${playback.progress * 100}%` }]} />
+            </View>
           </View>
         ) : null}
 
@@ -190,7 +241,7 @@ export function AudioFileCard({
 
         <View style={styles.actions}>
           <Button
-            icon={<Sparkles color={analysisLink ? colors.text : colors.onPrimary} size={16} />}
+            icon={<BarChart3 color={analysisLink ? colors.text : colors.onPrimary} size={16} />}
             label={analysisLink ? 'Ver análisis' : 'Analizar'}
             loading={!analysisLink && startAnalysis.isPending}
             onPress={handleAnalyze}
@@ -198,50 +249,97 @@ export function AudioFileCard({
             style={styles.primaryAction}
             variant={analysisLink ? 'secondary' : 'primary'}
           />
-
           <Button
-            accessibilityLabel="Descargar audio original"
-            icon={<Download color={colors.textSecondary} size={17} />}
-            loading={downloading.downloading}
-            onPress={() => {
-              void downloading.download();
-            }}
+            accessibilityLabel="Más opciones de la grabación"
+            icon={
+              downloading.downloading || sharing.sharing || startAnalysis.isPending ? (
+                <ActivityIndicator color={colors.textSecondary} size="small" />
+              ) : (
+                <MoreHorizontal color={colors.textSecondary} size={18} />
+              )
+            }
+            onPress={() => setMenuVisible(true)}
             size="sm"
             variant="secondary"
-          />
-
-          <Button
-            accessibilityLabel="Compartir grabación"
-            icon={<Share2 color={colors.textSecondary} size={17} />}
-            loading={sharing.sharing}
-            onPress={() => {
-              void sharing.share();
-            }}
-            size="sm"
-            variant="secondary"
-          />
-
-          <Button
-            accessibilityLabel="Eliminar grabación"
-            icon={<Trash2 color={colors.danger} size={17} />}
-            onPress={() => setConfirmVisible(true)}
-            size="sm"
-            variant="danger"
           />
         </View>
-
-        {analysisLink ? (
-          <Button
-            fullWidth
-            icon={<RotateCcw color={colors.textSecondary} size={16} />}
-            label="Nuevo análisis"
-            loading={startAnalysis.isPending}
-            onPress={handleNewAnalysis}
-            size="sm"
-            variant="ghost"
-          />
-        ) : null}
       </Card>
+
+      <SheetModal
+        onClose={() => setMenuVisible(false)}
+        title="Opciones de la grabación"
+        visible={menuVisible}
+      >
+        <View style={styles.menu}>
+          {/* La grabación sobre la que se actúa. */}
+          <View style={styles.menuHeader}>
+            <View style={styles.iconWrap}>
+              <Music2 color={colors.primary} size={20} />
+            </View>
+            <View style={styles.titleBlock}>
+              <AppText numberOfLines={2} variant="bodyStrong">
+                {audioFile.originalFilename}
+              </AppText>
+              <AppText color={colors.textMuted} numberOfLines={1} variant="caption">
+                {formatLabel} · {formatDuration(audioFile.durationSeconds)} ·{' '}
+                {formatBytes(audioFile.sizeBytes)}
+              </AppText>
+            </View>
+          </View>
+
+          <View style={styles.tiles}>
+            {analysisLink ? (
+              <OptionTile
+                background={colors.infoSoft}
+                description="Procesa de nuevo sin perder el resultado actual"
+                disabled={startAnalysis.isPending}
+                icon={RotateCcw}
+                label="Reanalizar"
+                onPress={() => runFromMenu(handleNewAnalysis)}
+                tint={colors.info}
+              />
+            ) : null}
+            <OptionTile
+              background={colors.accentSoft}
+              description="Guarda el audio original en tu teléfono"
+              icon={Download}
+              label="Descargar"
+              onPress={() =>
+                runFromMenu(() => {
+                  void downloading.download();
+                })
+              }
+              tint={colors.accent}
+            />
+            <OptionTile
+              background={colors.primarySoft}
+              description="Envíalo por WhatsApp, correo u otra app"
+              icon={Share2}
+              label="Compartir"
+              onPress={() =>
+                runFromMenu(() => {
+                  void sharing.share();
+                })
+              }
+              tint={colors.primary}
+            />
+          </View>
+
+          {/* Acción destructiva separada, para no tocarla por error. */}
+          <Pressable
+            accessibilityHint="Pide confirmación antes de eliminar"
+            accessibilityLabel="Eliminar grabación"
+            accessibilityRole="button"
+            onPress={() => runFromMenu(() => setConfirmVisible(true))}
+            style={({ pressed }) => [styles.deleteRow, pressed && styles.tilePressed]}
+          >
+            <Trash2 color={colors.danger} size={18} />
+            <AppText style={styles.deleteText} variant="bodyStrong">
+              Eliminar grabación
+            </AppText>
+          </Pressable>
+        </View>
+      </SheetModal>
 
       <ConfirmDialog
         confirmLabel="Eliminar"
@@ -260,13 +358,13 @@ export function AudioFileCard({
 
 const styles = StyleSheet.create({
   card: {
-    gap: 12,
-    padding: 16,
+    gap: spacing.md,
+    padding: 14,
   },
   topRow: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 12,
+    gap: spacing.md,
   },
   iconWrap: {
     alignItems: 'center',
@@ -278,7 +376,7 @@ const styles = StyleSheet.create({
   },
   titleBlock: {
     flex: 1,
-    gap: 2,
+    gap: spacing.xxs,
   },
   playButton: {
     alignItems: 'center',
@@ -288,10 +386,63 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     width: 42,
   },
-  metaRow: {
+  playing: {
+    gap: spacing.sm,
+  },
+  menu: {
+    gap: spacing.lg,
+  },
+  menuHeader: {
     alignItems: 'center',
+    backgroundColor: colors.surfaceElevated,
+    borderRadius: radii.lg,
     flexDirection: 'row',
-    gap: 8,
+    gap: spacing.md,
+    padding: 12,
+  },
+  tiles: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.md,
+  },
+  tile: {
+    backgroundColor: colors.surfaceMuted,
+    borderColor: colors.border,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    flexBasis: '30%',
+    flexGrow: 1,
+    gap: spacing.sm,
+    padding: 12,
+  },
+  tilePressed: {
+    opacity: 0.75,
+    transform: [{ scale: 0.98 }],
+  },
+  tileDisabled: {
+    opacity: 0.5,
+  },
+  tileIcon: {
+    alignItems: 'center',
+    borderRadius: 20,
+    height: 40,
+    justifyContent: 'center',
+    marginBottom: 2,
+    width: 40,
+  },
+  deleteRow: {
+    alignItems: 'center',
+    backgroundColor: colors.dangerSoft,
+    borderColor: colors.dangerBorder,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: spacing.md,
+    justifyContent: 'center',
+    paddingVertical: 13,
+  },
+  deleteText: {
+    color: colors.danger,
   },
   wave: {
     alignSelf: 'flex-start',
@@ -310,7 +461,7 @@ const styles = StyleSheet.create({
   actions: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 8,
+    gap: spacing.sm,
   },
   primaryAction: {
     flex: 1,

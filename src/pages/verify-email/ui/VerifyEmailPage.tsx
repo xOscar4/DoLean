@@ -2,7 +2,7 @@ import { Link } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { VerifyEmailForm } from '@/features/auth/verify-email';
-import { colors } from '@/shared/theme';
+import { colors, spacing } from '@/shared/theme';
 import { AppText } from '@/shared/ui';
 import { AuthShell } from '@/widgets/auth-shell';
 
@@ -35,7 +35,7 @@ const styles = StyleSheet.create({
   footer: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 6,
+    gap: spacing.sm,
     justifyContent: 'center',
   },
 });

@@ -1,18 +1,18 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
-import { Mic, Pause, Play, RotateCcw, Square } from 'lucide-react-native';
+import { Pause, Play, RotateCcw } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { SelectedAudioFile } from '@/entities/audio';
 import { formatBytes, formatDuration } from '@/shared/lib';
-import { colors, gradients, radii } from '@/shared/theme';
+import { colors, radii, spacing } from '@/shared/theme';
 import {
   AppText,
   Button,
   Card,
   InlineAlert,
   LoadingState,
+  MicButton,
   Waveform,
 } from '@/shared/ui';
 
@@ -54,27 +54,50 @@ export function RecordAudioPanel({ onComplete }: RecordAudioPanelProps) {
       {previewError ? <InlineAlert message={previewError} /> : null}
 
       {recorder.isRecording ? (
-        <>
-          <View style={styles.timerRow}>
+        // Grabando: estado "en directo", cronómetro grande, onda a todo lo ancho y el botón
+        // de detener con un anillo que muestra el tiempo usado sobre el máximo.
+        <View style={styles.recordingArea}>
+          <View style={styles.liveRow}>
             <View style={styles.recordingDot} />
-            <AppText variant="display">{formatDuration(recorder.elapsedMs / 1_000)}</AppText>
-            <AppText color={colors.textMuted} variant="caption">
-              / {formatDuration(recorder.maxSeconds)}
+            <AppText color={colors.textSecondary} variant="label">
+              Grabando
             </AppText>
           </View>
 
-          <Waveform animated bars={30} color={colors.accent} height={64} />
+          <View style={styles.timerBlock}>
+            <AppText style={styles.timer} variant="display">
+              {formatDuration(recorder.elapsedMs / 1_000)}
+            </AppText>
+            <AppText color={colors.textMuted} variant="caption">
+              máx. {formatDuration(recorder.maxSeconds)}
+            </AppText>
+          </View>
 
-          <Button
-            fullWidth
-            icon={<Square color={colors.danger} fill={colors.danger} size={16} />}
-            label="Detener grabación"
-            onPress={() => {
-              void recorder.stop();
-            }}
-            variant="danger"
+          <Waveform
+            animated
+            barWidth={3}
+            bars={32}
+            color={colors.primary}
+            height={48}
+            stretch
           />
-        </>
+
+          {/* Botón y ayuda juntos, justo bajo la onda: no queda "colgando" al fondo de la hoja. */}
+          <View style={styles.stopBlock}>
+            <MicButton
+              accessibilityLabel="Detener grabación"
+              onPress={() => {
+                void recorder.stop();
+              }}
+              progress={recorder.elapsedMs / 1_000 / recorder.maxSeconds}
+              recording
+              size={64}
+            />
+            <AppText color={colors.textMuted} variant="caption">
+              Toca para terminar
+            </AppText>
+          </View>
+        </View>
       ) : recorder.isBusy ? (
         <LoadingState
           compact
@@ -133,22 +156,13 @@ export function RecordAudioPanel({ onComplete }: RecordAudioPanelProps) {
       ) : (
         <>
           <View style={styles.recordArea}>
-            <Pressable
+            <MicButton
               accessibilityLabel="Iniciar grabación"
-              accessibilityRole="button"
               onPress={() => {
                 void recorder.start();
               }}
-            >
-              <LinearGradient
-                colors={gradients.primary}
-                end={{ x: 1, y: 1 }}
-                start={{ x: 0, y: 0 }}
-                style={styles.recordButton}
-              >
-                <Mic color={colors.onPrimary} size={34} />
-              </LinearGradient>
-            </Pressable>
+              size={88}
+            />
 
             <AppText variant="bodyStrong">Toca para grabar</AppText>
             <AppText align="center" color={colors.textMuted} variant="caption">
@@ -175,40 +189,54 @@ export function RecordAudioPanel({ onComplete }: RecordAudioPanelProps) {
 
 const styles = StyleSheet.create({
   container: {
-    gap: 16,
+    gap: spacing.lg,
   },
-  timerRow: {
+  recordingArea: {
     alignItems: 'center',
+    gap: spacing.md,
+  },
+  stopBlock: {
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  liveRow: {
+    alignItems: 'center',
+    backgroundColor: colors.dangerSoft,
+    borderColor: colors.dangerBorder,
+    borderRadius: radii.pill,
+    borderWidth: 1,
     flexDirection: 'row',
-    gap: 10,
-    justifyContent: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+  },
+  timerBlock: {
+    alignItems: 'center',
+  },
+  timer: {
+    fontSize: 42,
+    fontVariant: ['tabular-nums'],
+    lineHeight: 50,
   },
   recordingDot: {
     backgroundColor: colors.danger,
-    borderRadius: 6,
-    height: 12,
-    width: 12,
+    borderRadius: 4,
+    height: 8,
+    width: 8,
   },
   recordArea: {
     alignItems: 'center',
-    gap: 12,
+    gap: spacing.md,
     paddingVertical: 12,
   },
-  recordButton: {
-    alignItems: 'center',
-    borderRadius: 48,
-    height: 96,
-    justifyContent: 'center',
-    width: 96,
-  },
   previewCard: {
-    gap: 12,
+    gap: spacing.md,
     padding: 15,
   },
   previewRow: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 12,
+    gap: spacing.md,
   },
   previewPlay: {
     alignItems: 'center',
@@ -220,7 +248,7 @@ const styles = StyleSheet.create({
   },
   previewText: {
     flex: 1,
-    gap: 2,
+    gap: spacing.xxs,
   },
   progressTrack: {
     backgroundColor: colors.track,

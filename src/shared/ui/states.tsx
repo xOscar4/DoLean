@@ -2,9 +2,10 @@ import { CheckCircle2, CircleAlert, type LucideIcon } from 'lucide-react-native'
 import type { ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
-import { colors, radii } from '@/shared/theme';
+import { colors, radii, spacing } from '@/shared/theme';
 
 import { Button } from './button';
+import { LottieAnimation } from './lottie-animation';
 import { AppText } from './text';
 
 export type AlertTone = 'danger' | 'warning' | 'info' | 'success';
@@ -128,9 +129,14 @@ export function EmptyState({
 }: EmptyStateProps) {
   return (
     <View style={[styles.state, compact ? styles.stateCompact : null]}>
-      <View style={styles.emptyIcon}>
-        <Icon color={colors.primary} size={28} />
-      </View>
+      {/* Nota animada en los estados vacíos amplios; el icono se mantiene en los compactos. */}
+      {compact ? (
+        <View style={styles.emptyIcon}>
+          <Icon color={colors.primary} size={28} />
+        </View>
+      ) : (
+        <LottieAnimation name="empty" size={130} />
+      )}
       <AppText align="center" variant="subtitle">
         {title}
       </AppText>
@@ -150,7 +156,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.md,
     borderWidth: 1,
     flexDirection: 'row',
-    gap: 9,
+    gap: spacing.sm,
     paddingHorizontal: 13,
     paddingVertical: 11,
   },
@@ -160,7 +166,7 @@ const styles = StyleSheet.create({
   state: {
     alignItems: 'center',
     flex: 1,
-    gap: 12,
+    gap: spacing.md,
     justifyContent: 'center',
     paddingHorizontal: 28,
     paddingVertical: 42,

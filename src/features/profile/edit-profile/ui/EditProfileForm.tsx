@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 
 import type { Profile } from '@/entities/user';
 import { getErrorMessage } from '@/shared/api';
-import { colors } from '@/shared/theme';
+import { colors, spacing } from '@/shared/theme';
 import { Button, InlineAlert, Input } from '@/shared/ui';
 
 import { editProfileSchema, useUpdateProfile, type EditProfileFormValues } from '../model';
@@ -103,6 +103,6 @@ export function EditProfileForm({ profile }: EditProfileFormProps) {
 
 const styles = StyleSheet.create({
   form: {
-    gap: 16,
+    gap: spacing.lg,
   },
 });

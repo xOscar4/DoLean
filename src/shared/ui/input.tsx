@@ -11,7 +11,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { colors, radii } from '@/shared/theme';
+import { colors, radii, spacing } from '@/shared/theme';
 
 import { AppText } from './text';
 
@@ -181,7 +181,7 @@ const styles = StyleSheet.create({
   messageRow: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 6,
+    gap: spacing.sm,
     marginTop: 7,
   },
   message: {

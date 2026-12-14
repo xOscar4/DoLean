@@ -12,7 +12,7 @@ import {
   useAuth,
 } from '@/entities/user';
 import { normalizeApiError } from '@/shared/api';
-import { colors } from '@/shared/theme';
+import { colors, spacing } from '@/shared/theme';
 import { Button, InlineAlert, Input, LoadingState } from '@/shared/ui';
 
 import { useResendCooldown, verifyEmailSchema, type VerifyEmailFormValues } from '../model';
@@ -197,7 +197,7 @@ export function VerifyEmailForm() {
 
 const styles = StyleSheet.create({
   form: {
-    gap: 16,
+    gap: spacing.lg,
   },
   submit: {
     marginTop: 4,

@@ -3,7 +3,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useAnalysisKeyQuery } from '@/entities/audio';
 import type { AutoCorrection } from '@/entities/correction';
 import { getErrorMessage } from '@/shared/api';
-import { colors } from '@/shared/theme';
+import { colors, radii, spacing } from '@/shared/theme';
 import { AppText, InlineAlert, SegmentedControl, type SegmentedOption } from '@/shared/ui';
 
 type AutoScaleChoice = 'detected' | 'chromatic';
@@ -112,22 +112,22 @@ export function AutoCorrectionPanel({
 
 const styles = StyleSheet.create({
   panel: {
-    gap: 16,
+    gap: spacing.lg,
   },
   row: {
-    gap: 6,
+    gap: spacing.sm,
   },
   preview: {
     backgroundColor: colors.surfaceMuted,
     borderColor: colors.border,
-    borderRadius: 10,
+    borderRadius: radii.lg,
     borderWidth: 1,
-    gap: 4,
+    gap: spacing.xs,
     padding: 12,
   },
   previewRow: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 8,
+    gap: spacing.sm,
   },
 });

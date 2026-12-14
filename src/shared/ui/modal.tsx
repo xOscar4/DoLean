@@ -12,7 +12,7 @@ import {
 import Animated, { FadeInUp, SlideInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, radii, shadows } from '@/shared/theme';
+import { colors, radii, shadows, spacing } from '@/shared/theme';
 
 import { Button } from './button';
 import { InlineAlert } from './states';
@@ -41,6 +41,8 @@ export function SheetModal({
     <Modal
       animationType="fade"
       onRequestClose={onClose}
+      // Android edge-to-edge: sin ambas, el modal no cubre la zona de la barra de navegación.
+      navigationBarTranslucent
       statusBarTranslucent
       transparent
       visible={visible}
@@ -130,6 +132,8 @@ export function ConfirmDialog({
     <Modal
       animationType="fade"
       onRequestClose={onCancel}
+      // Android edge-to-edge: sin ambas, el modal no cubre la zona de la barra de navegación.
+      navigationBarTranslucent
       statusBarTranslucent
       transparent
       visible={visible}
@@ -185,6 +189,10 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   sheet: {
+    // En horizontal o en tablet, la hoja no se estira a todo el ancho.
+    alignSelf: 'center',
+    maxWidth: 560,
+    width: '100%',
     backgroundColor: colors.surface,
     borderTopLeftRadius: radii.xxl,
     borderTopRightRadius: radii.xxl,
@@ -205,12 +213,12 @@ const styles = StyleSheet.create({
   header: {
     alignItems: 'flex-start',
     flexDirection: 'row',
-    gap: 12,
+    gap: spacing.md,
     paddingHorizontal: 22,
   },
   headerText: {
     flex: 1,
-    gap: 4,
+    gap: spacing.xs,
   },
   subtitle: {
     marginTop: 1,
@@ -248,7 +256,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: radii.xl,
     borderWidth: 1,
-    gap: 10,
+    gap: spacing.md,
     maxWidth: 400,
     padding: 22,
     width: '100%',
@@ -259,7 +267,7 @@ const styles = StyleSheet.create({
   },
   dialogActions: {
     flexDirection: 'row',
-    gap: 10,
+    gap: spacing.md,
     marginTop: 6,
   },
 });

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { colors, radii } from '@/shared/theme';
+import { colors, radii, spacing } from '@/shared/theme';
 
 import { AppText } from './text';
 
@@ -46,7 +46,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     borderRadius: radii.sm,
     flexDirection: 'row',
-    gap: 5,
+    gap: spacing.xs,
     paddingHorizontal: 10,
     paddingVertical: 4,
   },

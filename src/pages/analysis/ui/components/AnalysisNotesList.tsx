@@ -6,7 +6,7 @@ import {
   type NoteSegment,
 } from '@/entities/audio';
 import { formatCents } from '@/shared/lib';
-import { colors, radii } from '@/shared/theme';
+import { colors, radii, spacing } from '@/shared/theme';
 import { AppText, Badge, type BadgeTone } from '@/shared/ui';
 
 interface AnalysisNotesListProps {
@@ -67,7 +67,7 @@ const styles = StyleSheet.create({
   row: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 11,
+    gap: spacing.md,
     paddingVertical: 10,
   },
   rowDivider: {

@@ -1,1 +1,1 @@
-export { AppTabs } from './ui/AppTabs';
+export { AppBottomBar, AppTabs } from './ui/AppTabs';

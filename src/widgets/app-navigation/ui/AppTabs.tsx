@@ -18,11 +18,29 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
+import { router, type Href } from 'expo-router';
 import { TabList, TabSlot, TabTrigger, Tabs } from 'expo-router/ui';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, radii } from '@/shared/theme';
+import { colors, radii, spacing } from '@/shared/theme';
 import { AppText } from '@/shared/ui';
+
+type TabName = 'dashboard' | 'projects' | 'progress' | 'profile';
+
+interface TabDefinition {
+  name: TabName;
+  href: Href;
+  label: string;
+  icon: LucideIcon;
+}
+
+/** Única definición de las pestañas: la usan las pestañas y la barra de las pantallas de detalle. */
+const TABS: readonly TabDefinition[] = [
+  { name: 'dashboard', href: '/dashboard', label: 'Inicio', icon: LayoutDashboard },
+  { name: 'projects', href: '/projects', label: 'Proyectos', icon: FolderOpen },
+  { name: 'progress', href: '/progress', label: 'Progreso', icon: TrendingUp },
+  { name: 'profile', href: '/profile', label: 'Perfil', icon: UserRound },
+];
 
 interface TabBarItemProps {
   label: string;
@@ -88,20 +106,44 @@ export function AppTabs() {
     <Tabs>
       <TabSlot />
       <TabList style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
-        <TabTrigger asChild href="/dashboard" name="dashboard">
-          <TabBarItem icon={LayoutDashboard} label="Inicio" />
-        </TabTrigger>
-        <TabTrigger asChild href="/projects" name="projects">
-          <TabBarItem icon={FolderOpen} label="Proyectos" />
-        </TabTrigger>
-        <TabTrigger asChild href="/progress" name="progress">
-          <TabBarItem icon={TrendingUp} label="Progreso" />
-        </TabTrigger>
-        <TabTrigger asChild href="/profile" name="profile">
-          <TabBarItem icon={UserRound} label="Perfil" />
-        </TabTrigger>
+        {TABS.map((tab) => (
+          <TabTrigger asChild href={tab.href} key={tab.name} name={tab.name}>
+            <TabBarItem icon={tab.icon} label={tab.label} />
+          </TabTrigger>
+        ))}
       </TabList>
     </Tabs>
+  );
+}
+
+interface AppBottomBarProps {
+  /** Pestaña que se marca como activa (las pantallas de detalle pertenecen a Proyectos). */
+  activeTab?: TabName;
+}
+
+/**
+ * La misma barra inferior, para las pantallas apiladas encima de las pestañas
+ * (proyecto, análisis, corrección, versiones). Al tocar una pestaña se cierran las
+ * pantallas apiladas y se vuelve a esa pestaña, sin pulsar "atrás" varias veces.
+ */
+export function AppBottomBar({ activeTab = 'projects' }: AppBottomBarProps) {
+  const insets = useSafeAreaInsets();
+
+  return (
+    <View
+      accessibilityRole="tablist"
+      style={[styles.bar, styles.row, { paddingBottom: Math.max(insets.bottom, 10) }]}
+    >
+      {TABS.map((tab) => (
+        <TabBarItem
+          icon={tab.icon}
+          isFocused={tab.name === activeTab}
+          key={tab.name}
+          label={tab.label}
+          onPress={() => router.dismissTo(tab.href)}
+        />
+      ))}
+    </View>
   );
 }
 
@@ -113,10 +155,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingTop: 10,
   },
+  row: {
+    flexDirection: 'row',
+  },
   item: {
     alignItems: 'center',
     flex: 1,
-    gap: 4,
+    gap: spacing.xs,
     justifyContent: 'center',
     paddingVertical: 2,
   },

@@ -1,26 +1,21 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
-import {
-  ActivityIndicator,
-  RefreshControl,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { ActivityIndicator, RefreshControl, StyleSheet, View } from 'react-native';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 import {
   AudioLines,
   AudioWaveform,
   Check,
   Gauge,
+  Layers,
   Music2,
   Pause,
   Play,
   RotateCcw,
   Share2,
-  SlidersHorizontal,
-  Sparkles,
   Timer,
   Trophy,
+  Wand2,
 } from 'lucide-react-native';
 import { useMemo, useState, type ReactNode } from 'react';
 
@@ -33,10 +28,11 @@ import {
   useAudioFileQuery,
   useStartAnalysis,
 } from '@/entities/audio';
+import { getScoreColor } from '@/entities/progress';
 import { useAudioFilePlayback, useShareAudio } from '@/features/audio';
 import { getErrorMessage } from '@/shared/api';
-import { formatCents, formatDuration, formatRelativeDate } from '@/shared/lib';
-import { colors, gradients, radii } from '@/shared/theme';
+import { formatDuration, formatRelativeDate } from '@/shared/lib';
+import { colors, gradients, radii, spacing } from '@/shared/theme';
 import {
   AppText,
   Button,
@@ -45,8 +41,11 @@ import {
   ErrorState,
   InlineAlert,
   LoadingState,
+  InfoButton,
+  LottieAnimation,
+  ScoreRing,
   Screen,
-  SectionHeader,
+  SegmentedControl,
   Waveform,
 } from '@/shared/ui';
 import { PageHeader } from '@/widgets/app-header';
@@ -57,29 +56,32 @@ import { PitchDeviationChart } from './components/PitchDeviationChart';
 
 const MAX_VISIBLE_NOTES = 80;
 
-interface MetricCardProps {
+type DetailView = 'chart' | 'roll' | 'notes';
+
+const DETAIL_OPTIONS = [
+  { value: 'chart', label: 'Gráfica' },
+  { value: 'roll', label: 'Mapa' },
+  { value: 'notes', label: 'Notas' },
+] as const;
+
+interface MetricChipProps {
   icon: ReactNode;
   label: string;
   value: string;
-  hint?: string;
 }
 
-function MetricCard({ icon, label, value, hint }: MetricCardProps) {
+function MetricChip({ icon, label, value }: MetricChipProps) {
   return (
-    <Card style={styles.metricCard} variant="soft">
-      <View style={styles.metricIcon}>{icon}</View>
+    // Tarjeta de dato: icono arriba, valor destacado y etiqueta debajo.
+    <View style={styles.chip}>
+      <View style={styles.chipIcon}>{icon}</View>
+      <AppText adjustsFontSizeToFit numberOfLines={1} variant="subtitle">
+        {value}
+      </AppText>
       <AppText color={colors.textMuted} variant="caption">
         {label}
       </AppText>
-      <AppText numberOfLines={1} variant="subtitle">
-        {value}
-      </AppText>
-      {hint ? (
-        <AppText color={colors.textFaint} numberOfLines={1} variant="caption">
-          {hint}
-        </AppText>
-      ) : null}
-    </Card>
+    </View>
   );
 }
 
@@ -112,74 +114,6 @@ function StepRow({ label, done = false, active = false }: StepRowProps) {
   );
 }
 
-interface ConfidenceBarProps {
-  value: number;
-}
-
-function scoreColor(score: number): string {
-  if (score >= 75) {
-    return colors.success;
-  }
-
-  return score >= 40 ? colors.warning : colors.danger;
-}
-
-interface ScoreCardProps {
-  score: number | null;
-  label: string | null;
-  scoredNotes: number | null;
-}
-
-/** Puntuación 0–100 calculada por el backend (cada nota vale 100 hasta ±10 c y 0 en ±50 c). */
-function ScoreCard({ score, label, scoredNotes }: ScoreCardProps) {
-  const tint = score !== null ? scoreColor(score) : colors.textMuted;
-
-  return (
-    <Card style={styles.scoreCard} variant="highlight">
-      <View style={[styles.scoreRing, { borderColor: tint }]}>
-        <AppText style={{ color: tint }} variant="title">
-          {score !== null ? Math.round(score) : '—'}
-        </AppText>
-        <AppText color={colors.textMuted} variant="caption">
-          / 100
-        </AppText>
-      </View>
-      <View style={styles.scoreText}>
-        <View style={styles.scoreTitleRow}>
-          <Trophy color={tint} size={16} />
-          <AppText variant="bodyStrong">{label ?? 'Sin puntuación'}</AppText>
-        </View>
-        <AppText color={colors.textMuted} variant="caption">
-          {score !== null
-            ? `Puntuación de afinación ponderada por duración${
-                scoredNotes !== null ? ` · ${scoredNotes} ${scoredNotes === 1 ? 'nota' : 'notas'}` : ''
-              }.`
-            : 'El servidor no calculó la puntuación de este análisis (sin notas puntuables o análisis anterior a la actualización).'}
-        </AppText>
-      </View>
-    </Card>
-  );
-}
-
-function ConfidenceBar({ value }: ConfidenceBarProps) {
-  // `key_confidence` es una correlación (−1 a 1); los valores negativos se muestran como 0 %.
-  const ratio = Math.max(0, Math.min(1, value));
-
-  return (
-    <View style={styles.confidenceBlock}>
-      <View style={styles.confidenceHeader}>
-        <AppText color={colors.textMuted} variant="caption">
-          Confianza de la tonalidad
-        </AppText>
-        <AppText variant="caption">{Math.round(ratio * 100)}%</AppText>
-      </View>
-      <View style={styles.confidenceTrack}>
-        <View style={[styles.confidenceFill, { width: `${Math.max(3, ratio * 100)}%` }]} />
-      </View>
-    </View>
-  );
-}
-
 export function AnalysisPage() {
   const { id } = useLocalSearchParams<{ id?: string | string[] }>();
   const analysisId = Array.isArray(id) ? id[0] : id;
@@ -202,6 +136,11 @@ export function AnalysisPage() {
     requestedAnalysis && analysis && requestedAnalysis.sourceId === analysis.id
       ? requestedAnalysis.analysisId
       : null;
+  const [detailView, setDetailView] = useState<DetailView>('chart');
+  const scoreTint =
+    analysis?.tuningScore !== null && analysis?.tuningScore !== undefined
+      ? getScoreColor(analysis.tuningScore)
+      : colors.textMuted;
   const playLabel = playback.isPlaying
     ? 'Pausar grabación'
     : playback.isLoading
@@ -288,11 +227,7 @@ export function AnalysisPage() {
       }
       scroll
     >
-      <PageHeader
-        onBack={goBack}
-        subtitle="Afinación y notas detectadas"
-        title="Análisis"
-      />
+      <PageHeader onBack={goBack} subtitle="Afinación y notas detectadas" title="Análisis" />
 
       {!analysisId ? (
         <ErrorState
@@ -313,42 +248,47 @@ export function AnalysisPage() {
         />
       ) : analysis ? (
         <>
-          <Animated.View entering={FadeInUp.duration(420)}>
-            <LinearGradient
-              colors={gradients.heroSoft}
-              end={{ x: 1, y: 1 }}
-              start={{ x: 0, y: 0 }}
-              style={styles.hero}
-            >
-              <View style={styles.heroOrb} />
+          {analysis.status !== 'completed' ? (
+            <Animated.View entering={FadeInUp.duration(420)}>
+              <LinearGradient
+                colors={gradients.heroSoft}
+                end={{ x: 1, y: 1 }}
+                start={{ x: 0, y: 0 }}
+                style={styles.hero}
+              >
+                <View style={styles.heroOrb} />
 
-              <View style={styles.heroTopRow}>
-                <View style={styles.heroIcon}>
-                  <AudioLines color={colors.white} size={24} />
+                <View style={styles.heroTopRow}>
+                  <View style={styles.heroIcon}>
+                    <AudioLines color={colors.white} size={24} />
+                  </View>
+                  <AnalysisStatusBadge status={analysis.status} />
                 </View>
-                <AnalysisStatusBadge status={analysis.status} />
-              </View>
 
-              <AppText color={colors.textSecondary} variant="overline">
-                ANÁLISIS DE AUDIO
-              </AppText>
-              <AppText numberOfLines={2} style={styles.heroTitle} variant="title">
-                {audioFile?.originalFilename ?? 'Grabación'}
-              </AppText>
-              <AppText color={colors.textSecondary} variant="caption">
-                Solicitado {formatRelativeDate(analysis.createdAt)} ·{' '}
-                {formatDuration(duration)}
-              </AppText>
+                <AppText color={colors.textSecondary} variant="overline">
+                  ANÁLISIS DE AUDIO
+                </AppText>
+                <AppText numberOfLines={2} style={styles.heroTitle} variant="title">
+                  {audioFile?.originalFilename ?? 'Grabación'}
+                </AppText>
+                <AppText color={colors.textSecondary} variant="caption">
+                  Solicitado {formatRelativeDate(analysis.createdAt)} · {formatDuration(duration)}
+                </AppText>
 
-              <Waveform
-                animated={isActive}
-                bars={30}
-                color={colors.textMuted}
-                height={28}
-                style={styles.heroWave}
-              />
-            </LinearGradient>
-          </Animated.View>
+                {isActive ? (
+                  // Ecualizador grande mientras el servidor analiza.
+                  <LottieAnimation name="processing" size={120} style={styles.heroLottie} />
+                ) : (
+                  <Waveform
+                    bars={30}
+                    color={colors.textMuted}
+                    height={28}
+                    style={styles.heroWave}
+                  />
+                )}
+              </LinearGradient>
+            </Animated.View>
+          ) : null}
 
           {audioFileQuery.isError ? (
             <InlineAlert
@@ -359,18 +299,20 @@ export function AnalysisPage() {
           {analysis.status === 'pending' || analysis.status === 'processing' ? (
             <Card style={styles.processingCard} variant="surface">
               <View style={styles.processingHeader}>
-                <ActivityIndicator color={colors.info} size="small" />
-                <AppText variant="bodyStrong">
+                <AppText style={styles.flexText} variant="bodyStrong">
                   {analysis.status === 'pending'
                     ? 'Tu análisis está en cola'
                     : 'Analizando la grabación'}
                 </AppText>
+                <InfoButton
+                  paragraphs={[
+                    'Primero el servidor recibe y normaliza el archivo de audio.',
+                    'Después detecta la altura (frecuencia fundamental) de la voz con el algoritmo pYIN de librosa y, a partir de ella, obtiene las notas.',
+                    'Para cada nota calcula la desviación en centésimas (¢) respecto a la nota temperada más cercana; ±100 ¢ equivalen a un semitono.',
+                  ]}
+                  title="¿Cómo se analiza tu voz?"
+                />
               </View>
-
-              <AppText color={colors.textMuted} variant="caption">
-                El servidor detecta la altura de cada segmento con YIN y calcula la desviación
-                en centésimas respecto a la nota temperada.
-              </AppText>
 
               <View style={styles.steps}>
                 <StepRow done label="Archivo recibido y normalizado" />
@@ -382,10 +324,9 @@ export function AnalysisPage() {
                 <StepRow label="Notas y desviaciones" />
               </View>
 
-              <InlineAlert
-                message="Actualizamos el estado automáticamente cada 2 segundos. Puedes salir de esta pantalla: el análisis continúa en el servidor."
-                tone="info"
-              />
+              <AppText color={colors.textMuted} variant="caption">
+                Se actualiza solo. Puedes salir: el análisis sigue en el servidor.
+              </AppText>
             </Card>
           ) : null}
 
@@ -423,209 +364,199 @@ export function AnalysisPage() {
 
           {analysis.status === 'completed' ? (
             <>
-              <Card style={styles.playerCard} variant="surface">
-                <View style={styles.playerRow}>
-                  <Button
-                    accessibilityLabel={playLabel}
-                    disabled={!audioFile || audioFileQuery.isPending}
-                    icon={
-                      playback.isLoading ? (
-                        <ActivityIndicator color={colors.onPrimary} size="small" />
-                      ) : playback.isPlaying ? (
-                        <Pause color={colors.onPrimary} fill={colors.onPrimary} size={18} />
-                      ) : (
-                        <Play color={colors.onPrimary} fill={colors.onPrimary} size={18} />
-                      )
-                    }
-                    onPress={() => {
-                      void playback.toggle();
-                    }}
-                    size="sm"
-                  />
+              {/* Resumen: puntuación, tonalidad, métricas y reproductor en una sola tarjeta. */}
+              <Animated.View entering={FadeInUp.duration(420)}>
+                <LinearGradient
+                  colors={gradients.heroSoft}
+                  end={{ x: 1, y: 1 }}
+                  start={{ x: 0, y: 0 }}
+                  style={styles.summary}
+                >
+                  <View style={styles.heroOrb} />
 
-                  <View style={styles.playerText}>
-                    <AppText numberOfLines={1} variant="bodyStrong">
-                      {audioFile?.originalFilename ?? 'Grabación original'}
-                    </AppText>
-                    <AppText color={colors.textMuted} variant="caption">
-                      {formatDuration(playback.currentTime)} /{' '}
-                      {formatDuration(playback.duration || duration)}
-                    </AppText>
-                  </View>
-
-                  <Button
-                    accessibilityLabel="Compartir grabación"
-                    disabled={!audioFile || audioFileQuery.isPending}
-                    icon={<Share2 color={colors.textSecondary} size={17} />}
-                    loading={sharing.sharing}
-                    onPress={() => {
-                      void sharing.share();
-                    }}
-                    size="sm"
-                    variant="secondary"
-                  />
-                </View>
-
-                <View style={styles.playerTrack}>
-                  <View
-                    style={[styles.playerFill, { width: `${playback.progress * 100}%` }]}
-                  />
-                </View>
-
-                {playback.error ? <InlineAlert message={playback.error} /> : null}
-                {sharing.error ? <InlineAlert message={sharing.error} /> : null}
-              </Card>
-
-              <Card style={styles.newAnalysisCard} variant="soft">
-                <View style={styles.pendingRow}>
-                  <View style={styles.pendingIcon}>
-                    <RotateCcw color={colors.textMuted} size={18} />
-                  </View>
-                  <View style={styles.pendingText}>
-                    <AppText variant="bodyStrong">
-                      {nextAnalysisId ? 'Nuevo análisis solicitado' : '¿Necesitas otro análisis?'}
-                    </AppText>
-                    <AppText color={colors.textMuted} variant="caption">
-                      {nextAnalysisId
-                        ? 'Este resultado sigue disponible. Puedes abrir el nuevo análisis ahora o volver a él desde la grabación.'
-                        : 'Vuelve a procesar esta grabación sin perder el resultado actual.'}
-                    </AppText>
-                  </View>
-                </View>
-
-                {nextAnalysisId ? (
-                  <Button
-                    fullWidth
-                    label="Abrir nuevo análisis"
-                    onPress={openNextAnalysis}
-                    size="sm"
-                  />
-                ) : (
-                  <Button
-                    fullWidth
-                    label="Nuevo análisis"
-                    loading={startAnalysis.isPending}
-                    onPress={startNewAnalysis}
-                    size="sm"
-                    variant="secondary"
-                  />
-                )}
-
-                {startAnalysis.error ? (
-                  <InlineAlert message={getStartAnalysisErrorMessage(startAnalysis.error)} />
-                ) : null}
-              </Card>
-
-              <ScoreCard
-                label={analysis.scoreLabel}
-                score={analysis.tuningScore}
-                scoredNotes={analysis.scoredNotes}
-              />
-
-              <View style={styles.metricsGrid}>
-                <MetricCard
-                  icon={<Music2 color={colors.primary} size={17} />}
-                  label="Notas detectadas"
-                  value={String(tuning.noteCount)}
-                />
-                <MetricCard
-                  hint="Dentro de ±20 ¢"
-                  icon={<Gauge color={colors.success} size={17} />}
-                  label="Tiempo afinado"
-                  value={
-                    analysis.inTuneRatio !== null
-                      ? `${Math.round(analysis.inTuneRatio * 100)}%`
-                      : '—'
-                  }
-                />
-                <MetricCard
-                  hint={
-                    tuning.averageCents !== null
-                      ? `Tendencia ${formatCents(tuning.averageCents)}`
-                      : undefined
-                  }
-                  icon={<AudioWaveform color={colors.primary} size={17} />}
-                  label="Desvío medio"
-                  value={
-                    analysis.meanAbsCents !== null ? `${Math.round(analysis.meanAbsCents)} ¢` : '—'
-                  }
-                />
-                <MetricCard
-                  hint={formatDuration(duration)}
-                  icon={<Timer color={colors.warning} size={17} />}
-                  label="Rango"
-                  value={
-                    tuning.lowestNote && tuning.highestNote
-                      ? `${tuning.lowestNote} – ${tuning.highestNote}`
-                      : '—'
-                  }
-                />
-              </View>
-
-              <Card style={styles.tonalityCard} variant="highlight">
-                <View style={styles.tonalityHeader}>
-                  <View style={styles.tonalityIcon}>
-                    <Sparkles color={colors.primary} size={20} />
-                  </View>
-                  <View style={styles.tonalityText}>
-                    <AppText variant="bodyStrong">Tonalidad detectada</AppText>
-                    <AppText color={colors.textMuted} variant="caption">
-                      Calculada por el servidor (perfil de Krumhansl)
-                    </AppText>
-                  </View>
-                  <AppText variant="title">{analysis.keyLabel ?? '—'}</AppText>
-                </View>
-
-                {analysis.keyLabel && analysis.keyConfidence !== null ? (
-                  <ConfidenceBar value={analysis.keyConfidence} />
-                ) : (
-                  <AppText color={colors.textMuted} variant="caption">
-                    No hay una tonalidad concluyente para esta grabación: hacen falta más notas
-                    o una melodía con un centro tonal más claro.
-                  </AppText>
-                )}
-              </Card>
-
-              <View style={styles.section}>
-                <SectionHeader
-                  subtitle="Centésimas respecto a la nota temperada más cercana"
-                  title="Desviación de afinación"
-                />
-                <Card style={styles.chartCard} variant="surface">
-                  <PitchDeviationChart
-                    durationSeconds={duration}
-                    points={pitchPoints}
-                  />
-                </Card>
-              </View>
-
-              <View style={styles.section}>
-                <SectionHeader
-                  subtitle={`Vista de solo lectura · ${tuning.noteCount} ${
-                    tuning.noteCount === 1 ? 'nota' : 'notas'
-                  }`}
-                  title="Mapa de notas"
-                />
-                <Card style={styles.chartCard} variant="surface">
-                  <PianoRollChart durationSeconds={duration} notes={notes} />
-                </Card>
-              </View>
-
-              <View style={styles.section}>
-                <SectionHeader
-                  subtitle={
-                    notes.length > MAX_VISIBLE_NOTES
-                      ? `Mostrando ${MAX_VISIBLE_NOTES} de ${notes.length} segmentos`
-                      : `${notes.length} ${notes.length === 1 ? 'segmento' : 'segmentos'}`
-                  }
-                  title="Notas detectadas"
-                />
-
-                <Card padded={false} style={styles.notesCard} variant="surface">
-                  {notes.length > 0 ? (
-                    <View style={styles.notesInner}>
-                      <AnalysisNotesList maxItems={MAX_VISIBLE_NOTES} notes={notes} />
+                  <View style={styles.summaryTop}>
+                    <ScoreRing
+                      color={
+                        analysis.tuningScore !== null
+                          ? getScoreColor(analysis.tuningScore)
+                          : colors.textMuted
+                      }
+                      size={96}
+                      value={analysis.tuningScore}
+                    />
+                    <View style={styles.summaryText}>
+                      <AppText numberOfLines={2} variant="bodyStrong">
+                        {audioFile?.originalFilename ?? 'Grabación'}
+                      </AppText>
+                      <View style={styles.scoreTitleRow}>
+                        <Trophy color={scoreTint} size={14} />
+                        <AppText style={{ color: scoreTint }} variant="label">
+                          {analysis.scoreLabel ?? 'Sin puntuación'}
+                        </AppText>
+                      </View>
+                      <AppText color={colors.textMuted} variant="caption">
+                        {formatRelativeDate(analysis.createdAt)} · {formatDuration(duration)}
+                        {analysis.scoredNotes !== null
+                          ? ` · ${analysis.scoredNotes} ${analysis.scoredNotes === 1 ? 'nota' : 'notas'}`
+                          : ''}
+                      </AppText>
                     </View>
+                  </View>
+
+                  <View style={styles.chips}>
+                    <MetricChip
+                      icon={<Music2 color={colors.primary} size={16} />}
+                      label="Tonalidad"
+                      value={
+                        analysis.keyLabel
+                          ? `${analysis.keyLabel}${
+                              analysis.keyConfidence !== null
+                                ? ` · ${Math.round(Math.max(0, Math.min(1, analysis.keyConfidence)) * 100)}%`
+                                : ''
+                            }`
+                          : 'No concluyente'
+                      }
+                    />
+                    <MetricChip
+                      icon={<Gauge color={colors.success} size={16} />}
+                      label="Afinado"
+                      value={
+                        analysis.inTuneRatio !== null
+                          ? `${Math.round(analysis.inTuneRatio * 100)}%`
+                          : '—'
+                      }
+                    />
+                    <MetricChip
+                      icon={<AudioWaveform color={colors.primary} size={16} />}
+                      label="Desvío medio"
+                      value={
+                        analysis.meanAbsCents !== null
+                          ? `${Math.round(analysis.meanAbsCents)} ¢`
+                          : '—'
+                      }
+                    />
+                    <MetricChip
+                      icon={<Timer color={colors.warning} size={16} />}
+                      label="Rango"
+                      value={
+                        tuning.lowestNote && tuning.highestNote
+                          ? `${tuning.lowestNote}–${tuning.highestNote}`
+                          : '—'
+                      }
+                    />
+                  </View>
+
+                  <View style={styles.playerRow}>
+                    <Button
+                      accessibilityLabel={playLabel}
+                      disabled={!audioFile || audioFileQuery.isPending}
+                      icon={
+                        playback.isLoading ? (
+                          <ActivityIndicator color={colors.onPrimary} size="small" />
+                        ) : playback.isPlaying ? (
+                          <Pause color={colors.onPrimary} fill={colors.onPrimary} size={16} />
+                        ) : (
+                          <Play color={colors.onPrimary} fill={colors.onPrimary} size={16} />
+                        )
+                      }
+                      onPress={() => {
+                        void playback.toggle();
+                      }}
+                      size="sm"
+                    />
+                    <View style={styles.playerText}>
+                      <View style={styles.playerTrack}>
+                        <View
+                          style={[styles.playerFill, { width: `${playback.progress * 100}%` }]}
+                        />
+                      </View>
+                      <AppText color={colors.textMuted} variant="caption">
+                        {formatDuration(playback.currentTime)} /{' '}
+                        {formatDuration(playback.duration || duration)}
+                      </AppText>
+                    </View>
+                    <Button
+                      accessibilityLabel="Compartir grabación"
+                      disabled={!audioFile || audioFileQuery.isPending}
+                      icon={<Share2 color={colors.textSecondary} size={16} />}
+                      loading={sharing.sharing}
+                      onPress={() => {
+                        void sharing.share();
+                      }}
+                      size="sm"
+                      variant="secondary"
+                    />
+                  </View>
+
+                  {playback.error ? <InlineAlert message={playback.error} /> : null}
+                  {sharing.error ? <InlineAlert message={sharing.error} /> : null}
+                </LinearGradient>
+              </Animated.View>
+
+              {/* Acciones principales, visibles sin hacer scroll. */}
+              <View style={styles.actions}>
+                <View style={styles.actionMain}>
+                  <Button
+                    fullWidth
+                    icon={<Wand2 color={colors.onPrimary} size={16} />}
+                    label="Corregir afinación"
+                    onPress={() => {
+                      router.push({
+                        pathname: '/corrections/[analysisId]',
+                        params: { analysisId: analysis.id },
+                      });
+                    }}
+                  />
+                </View>
+                <View style={styles.actionSide}>
+                  <Button
+                    fullWidth
+                    icon={<Layers color={colors.text} size={16} />}
+                    label="Versiones"
+                    onPress={() => {
+                      router.push({
+                        pathname: '/versions/[audioFileId]',
+                        params: { audioFileId: analysis.audioFileId },
+                      });
+                    }}
+                    variant="secondary"
+                  />
+                </View>
+              </View>
+
+              {/* Detalle: una sola vista a la vez para no alargar la página. */}
+              <View style={styles.section}>
+                <SegmentedControl
+                  accessibilityLabel="Detalle del análisis"
+                  onChange={setDetailView}
+                  options={DETAIL_OPTIONS}
+                  value={detailView}
+                />
+                <Card style={styles.chartCard} variant="surface">
+                  {detailView === 'chart' ? (
+                    <>
+                      <AppText color={colors.textMuted} variant="caption">
+                        Centésimas respecto a la nota temperada más cercana
+                      </AppText>
+                      <PitchDeviationChart durationSeconds={duration} points={pitchPoints} />
+                    </>
+                  ) : detailView === 'roll' ? (
+                    <>
+                      <AppText color={colors.textMuted} variant="caption">
+                        {tuning.noteCount} {tuning.noteCount === 1 ? 'nota' : 'notas'} en el tiempo
+                        · solo lectura
+                      </AppText>
+                      <PianoRollChart durationSeconds={duration} notes={notes} />
+                    </>
+                  ) : notes.length > 0 ? (
+                    <>
+                      <AppText color={colors.textMuted} variant="caption">
+                        {notes.length > MAX_VISIBLE_NOTES
+                          ? `Mostrando ${MAX_VISIBLE_NOTES} de ${notes.length} segmentos`
+                          : `${notes.length} ${notes.length === 1 ? 'segmento' : 'segmentos'}`}
+                      </AppText>
+                      <AnalysisNotesList maxItems={MAX_VISIBLE_NOTES} notes={notes} />
+                    </>
                   ) : (
                     <EmptyState
                       compact
@@ -637,51 +568,29 @@ export function AnalysisPage() {
                 </Card>
               </View>
 
-              <Card style={styles.pendingCard} variant="soft">
-                <View style={styles.pendingRow}>
-                  <View style={styles.pendingIcon}>
-                    <SlidersHorizontal color={colors.textMuted} size={18} />
-                  </View>
-                  <View style={styles.pendingText}>
-                    <AppText variant="bodyStrong">Corrección de afinación disponible</AppText>
-                    <AppText color={colors.textMuted} variant="caption">
-                      Con «Corregir afinación» eliges notas y su semitono objetivo, y el servidor
-                      genera una versión corregida sin modificar el original. La edición avanzada
-                      sigue en el editor web.
-                    </AppText>
-                  </View>
-                </View>
-              </Card>
-
-              <Button
-                fullWidth
-                label="Corregir afinación"
-                onPress={() => {
-                  router.push({
-                    pathname: '/corrections/[analysisId]',
-                    params: { analysisId: analysis.id },
-                  });
-                }}
-              />
-
-              <Button
-                fullWidth
-                label="Versiones corregidas"
-                onPress={() => {
-                  router.push({
-                    pathname: '/versions/[audioFileId]',
-                    params: { audioFileId: analysis.audioFileId },
-                  });
-                }}
-                variant="secondary"
-              />
-
-              <Button
-                fullWidth
-                label="Volver al proyecto"
-                onPress={openProject}
-                variant="secondary"
-              />
+              {/* Nuevo análisis: acción secundaria, como enlace. */}
+              <View style={styles.reanalyze}>
+                {nextAnalysisId ? (
+                  <Button
+                    icon={<RotateCcw color={colors.onPrimary} size={14} />}
+                    label="Abrir el nuevo análisis"
+                    onPress={openNextAnalysis}
+                    size="sm"
+                  />
+                ) : (
+                  <Button
+                    icon={<RotateCcw color={colors.textSecondary} size={14} />}
+                    label="Volver a analizar esta grabación"
+                    loading={startAnalysis.isPending}
+                    onPress={startNewAnalysis}
+                    size="sm"
+                    variant="ghost"
+                  />
+                )}
+                {startAnalysis.error ? (
+                  <InlineAlert message={getStartAnalysisErrorMessage(startAnalysis.error)} />
+                ) : null}
+              </View>
             </>
           ) : null}
         </>
@@ -692,7 +601,7 @@ export function AnalysisPage() {
 
 const styles = StyleSheet.create({
   screen: {
-    gap: 18,
+    gap: spacing.xl,
     paddingBottom: 32,
     paddingTop: 10,
   },
@@ -700,9 +609,64 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: radii.xl,
     borderWidth: 1,
-    gap: 7,
+    gap: spacing.sm,
     overflow: 'hidden',
     padding: 22,
+  },
+  summary: {
+    borderColor: colors.border,
+    borderRadius: radii.xl,
+    borderWidth: 1,
+    gap: spacing.lg,
+    overflow: 'hidden',
+    padding: 16,
+  },
+  summaryTop: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: spacing.lg,
+  },
+  summaryText: {
+    flex: 1,
+    gap: spacing.xs,
+  },
+  chips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  chip: {
+    backgroundColor: colors.glass,
+    borderColor: colors.glassBorder,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    flexBasis: '47%',
+    flexGrow: 1,
+    gap: spacing.xxs,
+    padding: spacing.md,
+  },
+  chipIcon: {
+    alignItems: 'center',
+    backgroundColor: colors.glass,
+    borderRadius: radii.sm,
+    height: 28,
+    justifyContent: 'center',
+    marginBottom: spacing.xs,
+    width: 28,
+  },
+  actions: {
+    flexDirection: 'row',
+    gap: spacing.md,
+  },
+  actionMain: {
+    flex: 3,
+  },
+  actionSide: {
+    flex: 2,
+  },
+  reanalyze: {
+    alignItems: 'center',
+    gap: spacing.sm,
   },
   heroOrb: {
     backgroundColor: colors.primaryGlow,
@@ -736,25 +700,27 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   processingCard: {
-    gap: 14,
+    gap: spacing.lg,
     padding: 18,
-  },
-  newAnalysisCard: {
-    gap: 12,
-    padding: 16,
   },
   processingHeader: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 10,
+    gap: spacing.md,
+  },
+  flexText: {
+    flex: 1,
+  },
+  heroLottie: {
+    alignSelf: 'center',
   },
   steps: {
-    gap: 11,
+    gap: spacing.md,
   },
   stepRow: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 10,
+    gap: spacing.md,
   },
   stepDot: {
     alignItems: 'center',
@@ -773,18 +739,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.infoSoft,
     borderColor: colors.info,
   },
-  playerCard: {
-    gap: 12,
-    padding: 16,
-  },
   playerRow: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 12,
+    gap: spacing.md,
   },
   playerText: {
     flex: 1,
-    gap: 2,
+    gap: spacing.xxs,
   },
   playerTrack: {
     backgroundColor: colors.track,
@@ -797,120 +759,16 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     height: '100%',
   },
-  metricsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  metricCard: {
-    flexBasis: '47%',
-    flexGrow: 1,
-    gap: 2,
-    padding: 14,
-  },
-  metricIcon: {
-    alignItems: 'center',
-    backgroundColor: colors.surfaceElevated,
-    borderRadius: radii.sm,
-    height: 30,
-    justifyContent: 'center',
-    marginBottom: 3,
-    width: 30,
-  },
-  scoreCard: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 16,
-    padding: 18,
-  },
-  scoreRing: {
-    alignItems: 'center',
-    borderRadius: 44,
-    borderWidth: 4,
-    height: 88,
-    justifyContent: 'center',
-    width: 88,
-  },
-  scoreText: {
-    flex: 1,
-    gap: 4,
-  },
   scoreTitleRow: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 6,
-  },
-  tonalityCard: {
-    gap: 13,
-    padding: 18,
-  },
-  tonalityHeader: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 12,
-  },
-  tonalityIcon: {
-    alignItems: 'center',
-    backgroundColor: colors.surfaceElevated,
-    borderRadius: radii.md,
-    height: 40,
-    justifyContent: 'center',
-    width: 40,
-  },
-  tonalityText: {
-    flex: 1,
-    gap: 1,
-  },
-  confidenceBlock: {
-    gap: 6,
-  },
-  confidenceHeader: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  confidenceTrack: {
-    backgroundColor: colors.track,
-    borderRadius: radii.pill,
-    height: 6,
-    overflow: 'hidden',
-  },
-  confidenceFill: {
-    backgroundColor: colors.primary,
-    borderRadius: radii.pill,
-    height: '100%',
+    gap: spacing.sm,
   },
   section: {
-    gap: 10,
+    gap: spacing.md,
   },
   chartCard: {
+    gap: spacing.md,
     padding: 14,
-  },
-  notesCard: {
-    padding: 0,
-  },
-  notesInner: {
-    paddingHorizontal: 16,
-    paddingVertical: 4,
-  },
-  pendingCard: {
-    padding: 16,
-  },
-  pendingRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 12,
-  },
-  pendingIcon: {
-    alignItems: 'center',
-    backgroundColor: colors.surfaceElevated,
-    borderRadius: radii.sm,
-    height: 38,
-    justifyContent: 'center',
-    width: 38,
-  },
-  pendingText: {
-    flex: 1,
-    gap: 2,
   },
 });

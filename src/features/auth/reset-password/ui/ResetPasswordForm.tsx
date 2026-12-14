@@ -16,7 +16,7 @@ import Animated, { FadeInUp } from 'react-native-reanimated';
 
 import { isAuthCode, resetPasswordRequest, verifyResetCodeRequest } from '@/entities/user';
 import { getErrorMessage, normalizeApiError } from '@/shared/api';
-import { colors } from '@/shared/theme';
+import { colors, spacing } from '@/shared/theme';
 import { AppText, Button, Card, InlineAlert, Input } from '@/shared/ui';
 
 import {
@@ -280,14 +280,14 @@ export function ResetPasswordForm() {
 
 const styles = StyleSheet.create({
   form: {
-    gap: 16,
+    gap: spacing.lg,
   },
   submit: {
     marginTop: 4,
   },
   successContainer: {
     alignItems: 'center',
-    gap: 16,
+    gap: spacing.lg,
     paddingVertical: 10,
   },
   successIconWrap: {
@@ -301,7 +301,7 @@ const styles = StyleSheet.create({
     width: 80,
   },
   successTextWrap: {
-    gap: 8,
+    gap: spacing.sm,
     paddingHorizontal: 8,
   },
   successTitle: {

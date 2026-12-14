@@ -20,6 +20,7 @@ export function useAudioFilePlayback(audioFile?: AudioFile | null) {
   );
   const {
     toggle,
+    playFrom,
     pause,
     isPlaying,
     isLoading,
@@ -42,6 +43,8 @@ export function useAudioFilePlayback(audioFile?: AudioFile | null) {
 
   return {
     toggle,
+    /** Reproduce desde un segundo concreto (p. ej. al mantener pulsada una nota del piano roll). */
+    playFrom,
     isPlaying,
     isLoading,
     isBuffering,

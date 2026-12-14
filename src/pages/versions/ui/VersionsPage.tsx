@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { AudioLines, Download, Share2 } from 'lucide-react-native';
+import { AudioLines, Download, ScanSearch, Share2 } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { RefreshControl, StyleSheet, View } from 'react-native';
+import { Alert, RefreshControl, StyleSheet, View } from 'react-native';
 
 import { downloadAudioFile, useAudioFileQuery } from '@/entities/audio';
 import {
@@ -17,11 +17,11 @@ import {
   type ABSource,
   type ExportableFile,
 } from '@/features/audio';
+import { useAnalyzeVersion, type AnalyzeVersionStage } from '@/features/correction';
 import { getErrorMessage, normalizeApiError } from '@/shared/api';
 import { colors, spacing } from '@/shared/theme';
 import {
   Button,
-  Card,
   EmptyState,
   ErrorState,
   InlineAlert,
@@ -37,6 +37,19 @@ function firstParam(value?: string | string[]): string | undefined {
 
 function isNotFound(error: unknown): boolean {
   return normalizeApiError(error).status === 404;
+}
+
+function analyzeStageLabel(stage: AnalyzeVersionStage, uploadRatio: number | null): string {
+  switch (stage) {
+    case 'downloading':
+      return 'Descargando la versión...';
+    case 'uploading':
+      return uploadRatio !== null
+        ? `Subiendo al proyecto... ${Math.round(uploadRatio * 100)} %`
+        : 'Subiendo al proyecto...';
+    case 'starting':
+      return 'Iniciando el análisis...';
+  }
 }
 
 /**
@@ -109,6 +122,36 @@ export function VersionsPage() {
   );
   const saving = useSaveFile(exportable);
   const sharing = useShareFile(exportable);
+  const analyzing = useAnalyzeVersion();
+
+  // La lista viene de la más reciente a la más antigua: la más antigua es la versión 1.
+  const selectedNumber = selected ? versions.length - versions.indexOf(selected) : 0;
+
+  const confirmAnalyzeVersion = () => {
+    if (!selected || !audioFile || analyzing.isRunning) {
+      return;
+    }
+
+    Alert.alert(
+      'Analizar esta versión',
+      `Se guardará una copia de la versión V${selectedNumber} como grabación nueva en el mismo proyecto y se analizará. Desde ese análisis podrás volver a corregirla. La copia ocupa espacio en tu almacenamiento.`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Analizar',
+          onPress: () => {
+            void analyzing
+              .analyze({ version: selected, sourceAudioFile: audioFile, versionNumber: selectedNumber })
+              .then((analysisId) => {
+                if (analysisId) {
+                  router.push({ pathname: '/analyses/[id]', params: { id: analysisId } });
+                }
+              });
+          },
+        },
+      ],
+    );
+  };
 
   const goBack = () => {
     if (router.canGoBack()) {
@@ -195,52 +238,63 @@ export function VersionsPage() {
           />
         ) : null}
 
+        {/* 1. Elegir versión (fichas horizontales). */}
+        <View style={styles.section}>
+          <SectionHeader
+            subtitle={
+              versions.length > 1
+                ? `${versions.length} versiones · la elegida suena en B`
+                : 'La versión suena en B'
+            }
+            title="Versión corregida"
+          />
+          <VersionList
+            onSelect={(version) => setSelectedId(version.id)}
+            selectedId={selected?.id ?? null}
+            versions={versions}
+          />
+        </View>
+
+        {/* 2. Comparar con el original. */}
         <ABComparePlayer sourceA={sourceA} sourceB={sourceB} />
 
+        {/* 3. Acciones sobre la versión elegida, en una sola fila. */}
         <View style={styles.actions}>
+          <Button
+            accessibilityLabel="Descargar la versión corregida"
+            icon={<Download color={colors.text} size={17} />}
+            loading={saving.downloading}
+            onPress={() => {
+              void saving.download();
+            }}
+            variant="secondary"
+          />
+          <Button
+            accessibilityLabel="Compartir la versión corregida"
+            icon={<Share2 color={colors.text} size={17} />}
+            loading={sharing.sharing}
+            onPress={() => {
+              void sharing.share();
+            }}
+            variant="secondary"
+          />
           <View style={styles.action}>
             <Button
               fullWidth
-              icon={<Download color={colors.text} size={16} />}
-              label="Descargar"
-              loading={saving.downloading}
-              onPress={() => {
-                void saving.download();
-              }}
-              variant="secondary"
-            />
-          </View>
-          <View style={styles.action}>
-            <Button
-              fullWidth
-              icon={<Share2 color={colors.text} size={16} />}
-              label="Compartir"
-              loading={sharing.sharing}
-              onPress={() => {
-                void sharing.share();
-              }}
-              variant="secondary"
+              icon={<ScanSearch color={colors.onPrimary} size={16} />}
+              label={
+                analyzing.stage
+                  ? analyzeStageLabel(analyzing.stage, analyzing.uploadRatio)
+                  : `Analizar V${selectedNumber}`
+              }
+              loading={analyzing.isRunning}
+              onPress={confirmAnalyzeVersion}
             />
           </View>
         </View>
         <InlineAlert message={saving.error} />
         <InlineAlert message={sharing.error} />
-
-        <View style={styles.section}>
-          <SectionHeader
-            subtitle={`${versions.length} ${
-              versions.length === 1 ? 'versión corregida' : 'versiones corregidas'
-            } · la seleccionada suena en B`}
-            title="Versiones"
-          />
-          <Card style={styles.card} variant="surface">
-            <VersionList
-              onSelect={(version) => setSelectedId(version.id)}
-              selectedId={selected?.id ?? null}
-              versions={versions}
-            />
-          </Card>
-        </View>
+        <InlineAlert message={analyzing.error} />
       </>
     );
   };
@@ -280,16 +334,14 @@ const styles = StyleSheet.create({
     paddingTop: 10,
   },
   actions: {
+    alignItems: 'center',
     flexDirection: 'row',
-    gap: spacing.md,
+    gap: spacing.sm,
   },
   action: {
     flex: 1,
   },
   section: {
-    gap: 10,
-  },
-  card: {
-    padding: spacing.md,
+    gap: spacing.md,
   },
 });

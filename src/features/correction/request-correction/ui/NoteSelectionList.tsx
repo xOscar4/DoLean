@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { getDeviationTone, midiToNoteName, type NoteSegment } from '@/entities/audio';
 import { formatCents } from '@/shared/lib';
-import { colors, radii } from '@/shared/theme';
+import { colors, radii, spacing } from '@/shared/theme';
 import { AppText, Badge, Button, type BadgeTone } from '@/shared/ui';
 
 import {
@@ -145,20 +145,20 @@ export function NoteSelectionList({
 
 const styles = StyleSheet.create({
   container: {
-    gap: 12,
+    gap: spacing.md,
   },
   toolbar: {
-    gap: 10,
+    gap: spacing.md,
   },
   toolbarActions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: spacing.sm,
   },
   row: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 10,
+    gap: spacing.md,
     paddingVertical: 10,
   },
   rowDivider: {
@@ -169,7 +169,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flex: 1,
     flexDirection: 'row',
-    gap: 10,
+    gap: spacing.md,
   },
   dimmed: {
     opacity: 0.5,
@@ -189,15 +189,15 @@ const styles = StyleSheet.create({
   },
   noteInfo: {
     flex: 1,
-    gap: 2,
+    gap: spacing.xxs,
   },
   pitchRow: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 6,
+    gap: spacing.sm,
   },
   stepper: {
     flexDirection: 'row',
-    gap: 6,
+    gap: spacing.sm,
   },
 });

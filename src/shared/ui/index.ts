@@ -14,5 +14,10 @@ export {
   LoadingState,
   type AlertTone,
 } from './states';
+export { InfoButton } from './info-button';
+export { Skeleton, SkeletonList } from './skeleton';
+export { LottieAnimation, type LottieName } from './lottie-animation';
+export { MicButton } from './mic-button';
+export { ScoreRing } from './score-ring';
 export { AppText, type AppTextVariant } from './text';
 export { Waveform } from './waveform';

@@ -1,1 +1,1 @@
-export { colors, gradients, layout, radii, shadows, spacing, typography } from './tokens';
+export { colors, fonts, gradients, layout, radii, shadows, spacing, typography } from './tokens';

@@ -1,8 +1,17 @@
 import { Check, X } from 'lucide-react-native';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { useEffect } from 'react';
+import { StyleSheet, View } from 'react-native';
+import Animated, {
+  cancelAnimation,
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from 'react-native-reanimated';
 
 import type { CorrectionJobStatus } from '@/entities/correction';
-import { colors } from '@/shared/theme';
+import { colors, spacing } from '@/shared/theme';
 import { AppText, InlineAlert } from '@/shared/ui';
 
 type StepState = 'idle' | 'active' | 'done' | 'failed';
@@ -15,32 +24,72 @@ interface CorrectionProgressProps {
   live?: boolean;
 }
 
+const DOT = 28;
+
 interface StepProps {
   label: string;
   state: StepState;
   live: boolean;
+  index: number;
 }
 
-function Step({ label, state, live }: StepProps) {
-  const highlighted = state !== 'idle';
+function Step({ label, state, live, index }: StepProps) {
+  const pulse = useSharedValue(0);
+  const animate = state === 'active' && live;
+
+  useEffect(() => {
+    if (!animate) {
+      cancelAnimation(pulse);
+      pulse.value = 0;
+      return;
+    }
+
+    pulse.value = withRepeat(
+      withTiming(1, { duration: 1200, easing: Easing.out(Easing.quad) }),
+      -1,
+      false,
+    );
+  }, [animate, pulse]);
+
+  const pulseStyle = useAnimatedStyle(() => ({
+    opacity: 0.5 * (1 - pulse.value),
+    transform: [{ scale: 1 + pulse.value * 0.8 }],
+  }));
 
   return (
     <View style={styles.step}>
-      <View
-        style={[
-          styles.dot,
-          state === 'done' ? styles.dotDone : null,
-          state === 'active' ? styles.dotActive : null,
-          state === 'failed' ? styles.dotFailed : null,
-        ]}
-      >
-        {state === 'done' ? <Check color={colors.background} size={11} /> : null}
-        {state === 'failed' ? <X color={colors.background} size={11} /> : null}
-        {state === 'active' && live ? <ActivityIndicator color={colors.info} size={9} /> : null}
+      <View style={styles.dotArea}>
+        {animate ? <Animated.View style={[styles.pulse, pulseStyle]} /> : null}
+        <View
+          style={[
+            styles.dot,
+            state === 'done' && styles.dotDone,
+            state === 'active' && styles.dotActive,
+            state === 'failed' && styles.dotFailed,
+          ]}
+        >
+          {state === 'done' ? <Check color={colors.background} size={15} /> : null}
+          {state === 'failed' ? <X color={colors.background} size={15} /> : null}
+          {state === 'active' || state === 'idle' ? (
+            <AppText
+              color={state === 'active' ? colors.info : colors.textMuted}
+              variant="label"
+            >
+              {index + 1}
+            </AppText>
+          ) : null}
+        </View>
       </View>
       <AppText
-        color={state === 'failed' ? colors.danger : highlighted ? colors.text : colors.textMuted}
-        variant={highlighted ? 'bodyStrong' : 'body'}
+        align="center"
+        color={
+          state === 'failed'
+            ? colors.danger
+            : state === 'idle'
+              ? colors.textMuted
+              : colors.text
+        }
+        variant={state === 'idle' ? 'caption' : 'label'}
       >
         {label}
       </AppText>
@@ -63,15 +112,30 @@ function getSteps(status: CorrectionJobStatus | null): [StepState, StepState, St
   }
 }
 
-/** Pasos En cola → Procesando → Completado/Falló de un trabajo de corrección. */
+/** Pasos En cola → Procesando → Completado/Falló, en horizontal y unidos por una línea. */
 export function CorrectionProgress({ status, errorMessage, live = true }: CorrectionProgressProps) {
-  const [queued, processing, result] = getSteps(status);
+  const steps = getSteps(status);
+  const labels = ['En cola', 'Procesando', status === 'failed' ? 'Falló' : 'Listo'];
 
   return (
     <View accessibilityLiveRegion="polite" style={styles.container}>
-      <Step label="En cola" live={live} state={queued} />
-      <Step label="Procesando" live={live} state={processing} />
-      <Step label={status === 'failed' ? 'Falló' : 'Completado'} live={live} state={result} />
+      <View style={styles.row}>
+        {/* Línea de fondo y tramo completado entre los centros del primer y último paso. */}
+        <View style={styles.track} />
+        <View
+          style={[
+            styles.trackFill,
+            {
+              width:
+                steps[2] !== 'idle' ? '66.6%' : steps[1] !== 'idle' ? '33.3%' : '0%',
+              backgroundColor: steps[2] === 'failed' ? colors.danger : colors.success,
+            },
+          ]}
+        />
+        {steps.map((state, index) => (
+          <Step index={index} key={labels[index]} label={labels[index]} live={live} state={state} />
+        ))}
+      </View>
 
       {status === 'failed' ? (
         <InlineAlert
@@ -85,21 +149,52 @@ export function CorrectionProgress({ status, errorMessage, live = true }: Correc
 
 const styles = StyleSheet.create({
   container: {
-    gap: 11,
+    gap: spacing.md,
+  },
+  row: {
+    flexDirection: 'row',
+  },
+  track: {
+    backgroundColor: colors.border,
+    height: 2,
+    left: '16.6%',
+    position: 'absolute',
+    right: '16.6%',
+    top: DOT / 2 + 3,
+  },
+  trackFill: {
+    height: 2,
+    left: '16.6%',
+    position: 'absolute',
+    top: DOT / 2 + 3,
   },
   step: {
     alignItems: 'center',
-    flexDirection: 'row',
-    gap: 10,
+    flex: 1,
+    gap: spacing.sm,
+  },
+  dotArea: {
+    alignItems: 'center',
+    height: DOT + 6,
+    justifyContent: 'center',
+    width: DOT + 6,
+  },
+  pulse: {
+    backgroundColor: colors.info,
+    borderRadius: DOT / 2,
+    height: DOT,
+    position: 'absolute',
+    width: DOT,
   },
   dot: {
     alignItems: 'center',
+    backgroundColor: colors.surfaceElevated,
     borderColor: colors.borderStrong,
-    borderRadius: 9,
-    borderWidth: 1,
-    height: 18,
+    borderRadius: DOT / 2,
+    borderWidth: 1.5,
+    height: DOT,
     justifyContent: 'center',
-    width: 18,
+    width: DOT,
   },
   dotDone: {
     backgroundColor: colors.success,

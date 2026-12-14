@@ -20,4 +20,5 @@ export {
 export { AutoCorrectionPanel } from './ui/AutoCorrectionPanel';
 export { CorrectionProgress } from './ui/CorrectionProgress';
 export { CorrectionSettingsPanel } from './ui/CorrectionSettingsPanel';
+export { NotePianoRollEditor, type PianoRollPlayback } from './ui/NotePianoRollEditor';
 export { NoteSelectionList } from './ui/NoteSelectionList';

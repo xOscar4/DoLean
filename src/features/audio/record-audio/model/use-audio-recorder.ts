@@ -15,7 +15,7 @@ import {
   RECORDING_CHANNELS,
   RECORDING_SAMPLE_RATE,
 } from '../../config/audio.config';
-import { encodePcm16Wav, getPcm16DurationSeconds } from './wav-encoder';
+import { encodePcm16Wav, getPcm16DurationSeconds, trimPcmChunks } from './wav-encoder';
 
 export type RecorderStatus =
   | 'idle'
@@ -75,15 +75,17 @@ export function useAudioRecorder() {
         playsInSilentMode: true,
       }).catch(() => {});
 
-      const chunks = chunksRef.current;
+      const sampleRate = sampleRateRef.current || RECORDING_SAMPLE_RATE;
+      const channels = channelsRef.current || RECORDING_CHANNELS;
+      // Nunca más de MAX_AUDIO_SECONDS: si no, la validación (y el backend) rechazarían la toma.
+      const maxBytes = Math.floor(MAX_AUDIO_SECONDS * sampleRate) * channels * 2;
+      const chunks = trimPcmChunks(chunksRef.current, maxBytes);
       const totalBytes = chunks.reduce((total, chunk) => total + chunk.byteLength, 0);
 
       if (totalBytes === 0) {
         throw new Error('empty_recording');
       }
 
-      const sampleRate = sampleRateRef.current || RECORDING_SAMPLE_RATE;
-      const channels = channelsRef.current || RECORDING_CHANNELS;
       const durationSeconds = getPcm16DurationSeconds(totalBytes, sampleRate, channels);
       const wavBytes = encodePcm16Wav(chunks, sampleRate, channels);
       const fileName = `grabacion-${Date.now()}.wav`;

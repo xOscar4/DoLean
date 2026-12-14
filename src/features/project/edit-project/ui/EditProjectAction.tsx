@@ -16,9 +16,11 @@ import { useUpdateProject } from '../model';
 interface EditProjectActionProps {
   project: Project;
   onUpdated?: (updated: Project) => void;
+  /** Solo el icono (p. ej. en la cabecera del proyecto). */
+  iconOnly?: boolean;
 }
 
-export function EditProjectAction({ project, onUpdated }: EditProjectActionProps) {
+export function EditProjectAction({ project, onUpdated, iconOnly = false }: EditProjectActionProps) {
   const [visible, setVisible] = useState(false);
   const mutation = useUpdateProject();
 
@@ -47,13 +49,23 @@ export function EditProjectAction({ project, onUpdated }: EditProjectActionProps
 
   return (
     <>
-      <Button
-        fullWidth
-        icon={<Pencil color={colors.text} size={18} />}
-        label="Editar proyecto"
-        onPress={() => setVisible(true)}
-        variant="secondary"
-      />
+      {iconOnly ? (
+        <Button
+          accessibilityLabel="Editar proyecto"
+          icon={<Pencil color={colors.text} size={16} />}
+          onPress={() => setVisible(true)}
+          size="sm"
+          variant="glass"
+        />
+      ) : (
+        <Button
+          fullWidth
+          icon={<Pencil color={colors.text} size={18} />}
+          label="Editar proyecto"
+          onPress={() => setVisible(true)}
+          variant="secondary"
+        />
+      )}
 
       <SheetModal
         onClose={close}

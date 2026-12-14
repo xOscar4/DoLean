@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { colors } from '@/shared/theme';
+import { colors, spacing } from '@/shared/theme';
 
 import { AppText } from './text';
 
@@ -32,12 +32,12 @@ const styles = StyleSheet.create({
   container: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 12,
+    gap: spacing.md,
     justifyContent: 'space-between',
   },
   textBlock: {
     flex: 1,
-    gap: 2,
+    gap: spacing.xxs,
   },
   subtitle: {
     marginTop: 1,

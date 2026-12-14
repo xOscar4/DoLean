@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import type { CorrectionSettings } from '@/entities/correction';
-import { colors } from '@/shared/theme';
+import { colors, spacing } from '@/shared/theme';
 import { AppText, SegmentedControl, type SegmentedOption } from '@/shared/ui';
 
 /**
@@ -121,9 +121,9 @@ export function CorrectionSettingsPanel({ value, onChange, disabled }: Correctio
 
 const styles = StyleSheet.create({
   panel: {
-    gap: 16,
+    gap: spacing.lg,
   },
   row: {
-    gap: 6,
+    gap: spacing.sm,
   },
 });

@@ -1,4 +1,5 @@
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, {
   Circle,
   G,
@@ -10,7 +11,7 @@ import Svg, {
 
 import { IN_TUNE_CENTS, type PitchPoint } from '@/entities/audio';
 import { formatDuration } from '@/shared/lib';
-import { colors } from '@/shared/theme';
+import { colors, layout, spacing } from '@/shared/theme';
 import { AppText } from '@/shared/ui';
 
 interface PitchDeviationChartProps {
@@ -33,7 +34,11 @@ export function PitchDeviationChart({
   height = 190,
 }: PitchDeviationChartProps) {
   const { width: windowWidth } = useWindowDimensions();
-  const chartWidth = Math.max(240, Math.min(windowWidth - 76, 640));
+  const insets = useSafeAreaInsets();
+  // Ancho real del contenido: en horizontal se descuentan los márgenes del notch y el ancho
+  // máximo de la pantalla; si no, el gráfico se saldría de su tarjeta.
+  const availableWidth = Math.min(windowWidth - insets.left - insets.right, layout.maxContentWidth);
+  const chartWidth = Math.max(240, Math.min(availableWidth - 76, 640));
   const innerWidth = chartWidth - PADDING.left - PADDING.right;
   const innerHeight = height - PADDING.top - PADDING.bottom;
 
@@ -158,7 +163,7 @@ export function PitchDeviationChart({
 
 const styles = StyleSheet.create({
   container: {
-    gap: 8,
+    gap: spacing.sm,
   },
   empty: {
     alignItems: 'center',
@@ -169,7 +174,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
+    gap: spacing.sm,
   },
   legendDot: {
     borderRadius: 3,

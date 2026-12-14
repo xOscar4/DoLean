@@ -4,7 +4,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useStorageUsageQuery } from '@/entities/user';
 import { getErrorMessage } from '@/shared/api';
 import { formatBytes } from '@/shared/lib';
-import { colors, radii } from '@/shared/theme';
+import { colors, radii, spacing } from '@/shared/theme';
 import { AppText, Button, Card, InlineAlert } from '@/shared/ui';
 
 function barColor(percent: number): string {
@@ -81,12 +81,12 @@ export function StorageCard() {
 
 const styles = StyleSheet.create({
   card: {
-    gap: 10,
+    gap: spacing.md,
   },
   header: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 10,
+    gap: spacing.md,
   },
   flex: {
     flex: 1,

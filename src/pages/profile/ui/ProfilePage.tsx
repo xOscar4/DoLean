@@ -1,5 +1,15 @@
-import { CalendarDays, Mail, ShieldCheck, type LucideIcon } from 'lucide-react-native';
-import { RefreshControl, StyleSheet, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import {
+  CalendarDays,
+  ChevronRight,
+  KeyRound,
+  MonitorSmartphone,
+  ShieldCheck,
+  UserPen,
+  type LucideIcon,
+} from 'lucide-react-native';
+import { useState } from 'react';
+import { Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 
 import { useProfileQuery } from '@/entities/user';
 import { LogoutAllButton, LogoutButton } from '@/features/auth/logout';
@@ -7,7 +17,7 @@ import { ChangePasswordForm } from '@/features/profile/change-password';
 import { EditProfileForm } from '@/features/profile/edit-profile';
 import { getErrorMessage } from '@/shared/api';
 import { capitalize, formatDate } from '@/shared/lib';
-import { colors } from '@/shared/theme';
+import { colors, gradients, radii, spacing } from '@/shared/theme';
 import {
   AppText,
   Avatar,
@@ -16,36 +26,70 @@ import {
   LoadingState,
   Screen,
   SectionHeader,
+  SheetModal,
 } from '@/shared/ui';
 import { PageHeader } from '@/widgets/app-header';
 
 import { StorageCard } from './StorageCard';
 
-interface InfoRowProps {
+type ProfileSheet = 'edit' | 'password' | 'sessions';
+
+interface MetaChipProps {
   icon: LucideIcon;
   label: string;
-  value: string;
 }
 
-function InfoRow({ icon: Icon, label, value }: InfoRowProps) {
+function MetaChip({ icon: Icon, label }: MetaChipProps) {
   return (
-    <View style={styles.infoRow}>
-      <Icon color={colors.textMuted} size={18} />
-      <View style={styles.infoText}>
-        <AppText color={colors.textMuted} variant="caption">
-          {label}
-        </AppText>
-        <AppText numberOfLines={2} variant="bodyStrong">
-          {value}
+    <View style={styles.metaChip}>
+      <Icon color={colors.textSecondary} size={13} />
+      <AppText color={colors.textSecondary} variant="caption">
+        {label}
+      </AppText>
+    </View>
+  );
+}
+
+interface SettingsRowProps {
+  icon: LucideIcon;
+  title: string;
+  subtitle: string;
+  onPress: () => void;
+  last?: boolean;
+}
+
+/** Fila tipo ajustes: abre el formulario correspondiente en una ventana. */
+function SettingsRow({ icon: Icon, title, subtitle, onPress, last = false }: SettingsRowProps) {
+  return (
+    <Pressable
+      accessibilityHint={subtitle}
+      accessibilityLabel={title}
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.settingsRow,
+        !last && styles.settingsDivider,
+        pressed && styles.pressed,
+      ]}
+    >
+      <View style={styles.settingsIcon}>
+        <Icon color={colors.primary} size={18} />
+      </View>
+      <View style={styles.flex}>
+        <AppText variant="bodyStrong">{title}</AppText>
+        <AppText color={colors.textMuted} numberOfLines={1} variant="caption">
+          {subtitle}
         </AppText>
       </View>
-    </View>
+      <ChevronRight color={colors.textFaint} size={18} />
+    </Pressable>
   );
 }
 
 export function ProfilePage() {
   const profileQuery = useProfileQuery();
   const profile = profileQuery.data;
+  const [sheet, setSheet] = useState<ProfileSheet | null>(null);
 
   if (!profile) {
     return (
@@ -84,11 +128,17 @@ export function ProfilePage() {
     >
       <PageHeader right={<LogoutButton />} subtitle="Tu cuenta en DoLean" title="Perfil" />
 
-      <Card style={styles.summary}>
+      {/* Identidad: avatar, nombre, correo, biografía y datos de la cuenta. */}
+      <LinearGradient
+        colors={gradients.heroSoft}
+        end={{ x: 1, y: 1 }}
+        start={{ x: 0, y: 0 }}
+        style={styles.summary}
+      >
         <View style={styles.identity}>
-          <Avatar size={56} value={profile.displayName ?? profile.email} />
-          <View style={styles.identityText}>
-            <AppText numberOfLines={2} variant="subtitle">
+          <Avatar size={64} value={profile.displayName ?? profile.email} />
+          <View style={styles.flex}>
+            <AppText numberOfLines={2} variant="title">
               {profile.displayName ?? 'Sin nombre visible'}
             </AppText>
             <AppText color={colors.textMuted} numberOfLines={1} variant="caption">
@@ -101,76 +151,134 @@ export function ProfilePage() {
           {profile.bio ?? 'Aún no has escrito una biografía.'}
         </AppText>
 
-        <View style={styles.infoList}>
-          <InfoRow icon={Mail} label="Correo electrónico" value={profile.email} />
-          <InfoRow icon={ShieldCheck} label="Rol" value={capitalize(profile.role)} />
-          <InfoRow icon={CalendarDays} label="Miembro desde" value={formatDate(profile.createdAt)} />
+        <View style={styles.metaRow}>
+          <MetaChip icon={ShieldCheck} label={capitalize(profile.role)} />
+          <MetaChip icon={CalendarDays} label={`Desde ${formatDate(profile.createdAt)}`} />
         </View>
-      </Card>
+      </LinearGradient>
 
       <StorageCard />
 
       <View style={styles.section}>
-        <SectionHeader subtitle="Nombre visible y biografía." title="Editar perfil" />
-        <Card>
-          <EditProfileForm profile={profile} />
+        <SectionHeader title="Cuenta" />
+        <Card padded={false} style={styles.settingsCard}>
+          <SettingsRow
+            icon={UserPen}
+            onPress={() => setSheet('edit')}
+            subtitle="Nombre visible y biografía"
+            title="Editar perfil"
+          />
+          <SettingsRow
+            icon={KeyRound}
+            onPress={() => setSheet('password')}
+            subtitle="Se cerrarán tus sesiones al cambiarla"
+            title="Cambiar contraseña"
+          />
+          <SettingsRow
+            icon={MonitorSmartphone}
+            last
+            onPress={() => setSheet('sessions')}
+            subtitle="Si perdiste un teléfono o usaste un equipo ajeno"
+            title="Cerrar sesión en todos los dispositivos"
+          />
         </Card>
       </View>
 
-      <View style={styles.section}>
-        <SectionHeader
-          subtitle="Al cambiarla se cerrarán tus sesiones y deberás iniciar sesión de nuevo."
-          title="Cambiar contraseña"
-        />
-        <Card>
-          <ChangePasswordForm />
-        </Card>
-      </View>
+      <SheetModal
+        onClose={() => setSheet(null)}
+        subtitle="Nombre visible y biografía."
+        title="Editar perfil"
+        visible={sheet === 'edit'}
+      >
+        {sheet === 'edit' ? <EditProfileForm profile={profile} /> : null}
+      </SheetModal>
 
-      <View style={styles.section}>
-        <SectionHeader
-          subtitle="Si perdiste un teléfono o entraste desde un equipo ajeno."
-          title="Sesiones"
-        />
-        <Card>
-          <LogoutAllButton />
-        </Card>
-      </View>
+      <SheetModal
+        onClose={() => setSheet(null)}
+        subtitle="Al cambiarla se cerrarán tus sesiones y deberás iniciar sesión de nuevo."
+        title="Cambiar contraseña"
+        visible={sheet === 'password'}
+      >
+        {sheet === 'password' ? <ChangePasswordForm /> : null}
+      </SheetModal>
+
+      <SheetModal
+        onClose={() => setSheet(null)}
+        subtitle="Cierra la sesión en todos los teléfonos y equipos donde hayas entrado, incluido este."
+        title="Sesiones"
+        visible={sheet === 'sessions'}
+      >
+        {sheet === 'sessions' ? <LogoutAllButton /> : null}
+      </SheetModal>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   screen: {
-    gap: 20,
+    gap: spacing.xl,
     paddingBottom: 32,
     paddingTop: 10,
   },
   summary: {
-    gap: 16,
+    borderColor: colors.border,
+    borderRadius: radii.xl,
+    borderWidth: 1,
+    gap: spacing.lg,
+    overflow: 'hidden',
+    padding: 18,
   },
   identity: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 14,
+    gap: spacing.lg,
   },
-  identityText: {
+  flex: {
     flex: 1,
-    gap: 2,
+    gap: spacing.xxs,
   },
-  infoList: {
-    gap: 14,
-  },
-  infoRow: {
-    alignItems: 'center',
+  metaRow: {
     flexDirection: 'row',
-    gap: 12,
+    flexWrap: 'wrap',
+    gap: spacing.sm,
   },
-  infoText: {
-    flex: 1,
-    gap: 2,
+  metaChip: {
+    alignItems: 'center',
+    backgroundColor: colors.glass,
+    borderColor: colors.glassBorder,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: spacing.sm,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
   },
   section: {
-    gap: 12,
+    gap: spacing.md,
+  },
+  settingsCard: {
+    padding: 0,
+  },
+  settingsRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: spacing.md,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  settingsDivider: {
+    borderBottomColor: colors.border,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  settingsIcon: {
+    alignItems: 'center',
+    backgroundColor: colors.primarySoft,
+    borderRadius: radii.sm,
+    height: 36,
+    justifyContent: 'center',
+    width: 36,
+  },
+  pressed: {
+    backgroundColor: colors.glass,
   },
 });

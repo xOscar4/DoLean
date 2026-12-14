@@ -7,20 +7,27 @@ import {
   Trophy,
   type LucideIcon,
 } from 'lucide-react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useMemo, useState } from 'react';
 import { Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 
-import { useProgressQuery, type ProgressItem, type ProgressTrend } from '@/entities/progress';
+import {
+  getScoreColor,
+  useProgressQuery,
+  type ProgressItem,
+  type ProgressTrend,
+} from '@/entities/progress';
 import { getErrorMessage } from '@/shared/api';
 import { formatRelativeDate } from '@/shared/lib';
-import { colors, radii } from '@/shared/theme';
+import { colors, gradients, radii, spacing } from '@/shared/theme';
 import {
   AppText,
   Button,
   Card,
   EmptyState,
   ErrorState,
-  LoadingState,
+  Skeleton,
+  ScoreRing,
   Screen,
   SectionHeader,
   SegmentedControl,
@@ -44,14 +51,6 @@ const TREND_INFO: Record<ProgressTrend, { label: string; icon: LucideIcon; color
   empeorando: { label: 'Empeorando', icon: TrendingDown, color: colors.warning },
   sin_datos: { label: 'Faltan datos', icon: Minus, color: colors.textMuted },
 };
-
-function scoreColor(score: number): string {
-  if (score >= 75) {
-    return colors.success;
-  }
-
-  return score >= 40 ? colors.warning : colors.danger;
-}
 
 /** `week_start` es una fecha sin hora ("2026-11-23"): se muestra como "23/11" sin pasar por zonas horarias. */
 function formatWeek(value: string): string {
@@ -87,8 +86,8 @@ function RecordingRow({ item }: { item: ProgressItem }) {
       onPress={() => router.push({ pathname: '/analyses/[id]', params: { id: item.analysisId } })}
       style={({ pressed }) => [styles.recording, pressed ? styles.pressed : null]}
     >
-      <View style={[styles.scoreBadge, { borderColor: scoreColor(item.tuningScore) }]}>
-        <AppText style={{ color: scoreColor(item.tuningScore) }} variant="bodyStrong">
+      <View style={[styles.scoreBadge, { borderColor: getScoreColor(item.tuningScore) }]}>
+        <AppText style={{ color: getScoreColor(item.tuningScore) }} variant="bodyStrong">
           {Math.round(item.tuningScore)}
         </AppText>
       </View>
@@ -149,7 +148,15 @@ export function ProgressPage() {
       />
 
       {progressQuery.isPending ? (
-        <LoadingState message="Cargando tu progreso..." />
+        // Esqueleto con la forma del resumen y de la gráfica.
+        <View
+          accessibilityLabel="Cargando tu progreso"
+          accessibilityRole="progressbar"
+          style={styles.skeleton}
+        >
+          <Skeleton height={190} radius={radii.xl} />
+          <Skeleton height={220} radius={radii.xl} />
+        </View>
       ) : progressQuery.isError ? (
         <ErrorState
           message={getErrorMessage(progressQuery.error)}
@@ -174,34 +181,44 @@ export function ProgressPage() {
         />
       ) : (
         <>
-          <Card style={styles.summaryCard} variant="highlight">
+          <LinearGradient
+            colors={gradients.heroSoft}
+            end={{ x: 1, y: 1 }}
+            start={{ x: 0, y: 0 }}
+            style={styles.summaryCard}
+          >
             <View style={styles.summaryHeader}>
-              <View style={styles.flex}>
-                <AppText color={colors.textMuted} variant="caption">
-                  Puntuación media
-                </AppText>
-                <AppText variant="display">{formatScore(summary.averageScore)}</AppText>
-              </View>
-              <View style={[styles.trendPill, { borderColor: trend.color }]}>
-                <TrendIcon color={trend.color} size={16} />
-                <AppText style={{ color: trend.color }} variant="bodyStrong">
-                  {trend.label}
-                </AppText>
-              </View>
-            </View>
-
-            <View style={styles.statsRow}>
-              <Stat label="Grabaciones" value={String(summary.recordings)} />
-              <Stat label="Mejor" value={formatScore(summary.bestScore)} />
-              <Stat label="Última" value={formatScore(summary.latestScore)} />
-              <Stat
-                label="Mejora"
-                value={
-                  summary.improvement === null
-                    ? '—'
-                    : `${summary.improvement > 0 ? '+' : ''}${Math.round(summary.improvement)}`
+              <ScoreRing
+                caption="media"
+                color={
+                  summary.averageScore !== null
+                    ? getScoreColor(summary.averageScore)
+                    : colors.textMuted
                 }
+                size={104}
+                value={summary.averageScore}
               />
+              <View style={styles.summaryRight}>
+                <View style={[styles.trendPill, { borderColor: trend.color }]}>
+                  <TrendIcon color={trend.color} size={15} />
+                  <AppText style={{ color: trend.color }} variant="label">
+                    {trend.label}
+                  </AppText>
+                </View>
+                <View style={styles.statsGrid}>
+                  <Stat label="Grabaciones" value={String(summary.recordings)} />
+                  <Stat label="Mejor" value={formatScore(summary.bestScore)} />
+                  <Stat label="Última" value={formatScore(summary.latestScore)} />
+                  <Stat
+                    label="Mejora"
+                    value={
+                      summary.improvement === null
+                        ? '—'
+                        : `${summary.improvement > 0 ? '+' : ''}${Math.round(summary.improvement)}`
+                    }
+                  />
+                </View>
+              </View>
             </View>
 
             <AppText color={colors.textMuted} variant="caption">
@@ -212,7 +229,7 @@ export function ProgressPage() {
                 ? ` Desvío medio: ${Math.round(summary.averageMeanAbsCents)} ¢.`
                 : ''}
             </AppText>
-          </Card>
+          </LinearGradient>
 
           {weeks.length > 0 ? (
             <View style={styles.section}>
@@ -229,7 +246,7 @@ export function ProgressPage() {
                           style={[
                             styles.barFill,
                             {
-                              backgroundColor: scoreColor(week.averageScore),
+                              backgroundColor: getScoreColor(week.averageScore),
                               height: `${Math.max(4, Math.min(100, week.averageScore))}%`,
                             },
                           ]}
@@ -263,8 +280,11 @@ export function ProgressPage() {
 }
 
 const styles = StyleSheet.create({
+  skeleton: {
+    gap: spacing.lg,
+  },
   screen: {
-    gap: 18,
+    gap: spacing.xl,
     paddingBottom: 32,
     paddingTop: 10,
   },
@@ -272,34 +292,43 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   summaryCard: {
-    gap: 14,
+    borderColor: colors.border,
+    borderRadius: radii.xl,
+    borderWidth: 1,
+    gap: spacing.lg,
+    overflow: 'hidden',
     padding: 18,
   },
   summaryHeader: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 12,
+    gap: spacing.lg,
+  },
+  summaryRight: {
+    flex: 1,
+    gap: spacing.md,
+  },
+  statsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    rowGap: spacing.sm,
   },
   trendPill: {
     alignItems: 'center',
+    alignSelf: 'flex-start',
     borderRadius: radii.pill,
     borderWidth: 1,
     flexDirection: 'row',
-    gap: 6,
+    gap: spacing.sm,
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
-  statsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
   stat: {
-    alignItems: 'center',
-    flex: 1,
-    gap: 2,
+    flexBasis: '50%',
+    gap: 0,
   },
   section: {
-    gap: 10,
+    gap: spacing.md,
   },
   chartCard: {
     padding: 14,
@@ -307,13 +336,13 @@ const styles = StyleSheet.create({
   chart: {
     alignItems: 'flex-end',
     flexDirection: 'row',
-    gap: 8,
+    gap: spacing.sm,
     height: 160,
   },
   barColumn: {
     alignItems: 'center',
     flex: 1,
-    gap: 4,
+    gap: spacing.xs,
     height: '100%',
   },
   barTrack: {
@@ -336,7 +365,7 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
     borderBottomWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
-    gap: 12,
+    gap: spacing.md,
     paddingHorizontal: 16,
     paddingVertical: 12,
   },

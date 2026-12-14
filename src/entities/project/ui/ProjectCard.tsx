@@ -1,6 +1,5 @@
 import { router, type Href } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
-import { AudioLines, ChevronRight } from 'lucide-react-native';
+import { AudioLines, CalendarDays, ChevronRight, Clock } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
   FadeInUp,
@@ -11,10 +10,11 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 
-import { formatRelativeDate } from '@/shared/lib';
-import { colors, gradients, radii, shadows } from '@/shared/theme';
+import { formatDate, formatRelativeDate } from '@/shared/lib';
+import { colors, radii, shadows, spacing } from '@/shared/theme';
 import { AppText } from '@/shared/ui';
 
+import { getProjectColor } from '../model/project-color';
 import type { Project } from '../model/types';
 
 interface ProjectCardProps {
@@ -25,6 +25,7 @@ interface ProjectCardProps {
 
 export function ProjectCard({ project, index = 0, compact = false }: ProjectCardProps) {
   const scale = useSharedValue(1);
+  const tone = getProjectColor(project.id);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
@@ -50,33 +51,55 @@ export function ProjectCard({ project, index = 0, compact = false }: ProjectCard
         }}
         style={[styles.card, compact && styles.cardCompact]}
       >
-        <LinearGradient
-          colors={gradients.heroSoft}
-          end={{ x: 1, y: 1 }}
-          start={{ x: 0, y: 0 }}
-          style={[styles.iconWrap, compact && styles.iconWrapCompact]}
-        >
-          <AudioLines color={colors.primary} size={compact ? 19 : 22} />
-        </LinearGradient>
+        {/* Franja y brillo del color propio del proyecto. */}
+        <View style={[styles.accent, { backgroundColor: tone.fg }]} />
+        <View pointerEvents="none" style={[styles.glow, { backgroundColor: tone.bg }]} />
 
-        <View style={styles.content}>
-          <AppText numberOfLines={1} variant="bodyStrong">
-            {project.name}
-          </AppText>
-          <AppText
-            color={project.description ? colors.textMuted : colors.textFaint}
-            numberOfLines={compact ? 1 : 2}
-            style={styles.description}
-            variant="caption"
+        <View style={styles.top}>
+          <View
+            style={[
+              styles.iconWrap,
+              { backgroundColor: tone.bg, borderColor: tone.fg },
+              compact && styles.iconWrapCompact,
+            ]}
           >
-            {project.description ?? 'Sin descripción'}
-          </AppText>
-          <AppText color={colors.textFaint} style={styles.meta} variant="caption">
-            Actualizado {formatRelativeDate(project.updatedAt)}
-          </AppText>
+            <AudioLines color={tone.fg} size={compact ? 19 : 24} />
+          </View>
+
+          <View style={styles.content}>
+            <AppText numberOfLines={1} variant="subtitle">
+              {project.name}
+            </AppText>
+            <AppText
+              color={project.description ? colors.textSecondary : colors.textFaint}
+              numberOfLines={compact ? 1 : 2}
+              variant="caption"
+            >
+              {project.description ?? 'Sin descripción'}
+            </AppText>
+          </View>
+
+          <View style={styles.chevron}>
+            <ChevronRight color={colors.textSecondary} size={18} />
+          </View>
         </View>
 
-        <ChevronRight color={colors.textFaint} size={20} />
+        {compact ? null : (
+          <View style={styles.metaRow}>
+            <View style={[styles.chip, { backgroundColor: tone.bg }]}>
+              <Clock color={tone.fg} size={12} />
+              <AppText color={colors.text} variant="caption">
+                {formatRelativeDate(project.updatedAt)}
+              </AppText>
+            </View>
+            <View style={styles.chip}>
+              <CalendarDays color={colors.textMuted} size={12} />
+              <AppText color={colors.textMuted} variant="caption">
+                Creado {formatDate(project.createdAt)}
+              </AppText>
+            </View>
+          </View>
+        )}
       </Pressable>
     </Animated.View>
   );
@@ -84,41 +107,82 @@ export function ProjectCard({ project, index = 0, compact = false }: ProjectCard
 
 const styles = StyleSheet.create({
   card: {
-    alignItems: 'center',
     backgroundColor: colors.surface,
     borderColor: colors.border,
-    borderRadius: radii.lg,
+    borderRadius: radii.xl,
     borderWidth: 1,
-    flexDirection: 'row',
-    gap: 14,
-    padding: 15,
+    gap: spacing.md,
+    overflow: 'hidden',
+    paddingBottom: 14,
+    paddingLeft: 18,
+    paddingRight: 14,
+    paddingTop: 14,
     ...shadows.card,
   },
   cardCompact: {
-    padding: 12,
+    paddingBottom: 12,
+    paddingTop: 12,
+  },
+  accent: {
+    bottom: 0,
+    left: 0,
+    position: 'absolute',
+    top: 0,
+    width: 4,
+  },
+  glow: {
+    borderRadius: 90,
+    height: 150,
+    opacity: 0.6,
+    position: 'absolute',
+    right: -60,
+    top: -80,
+    width: 150,
+  },
+  top: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: spacing.lg,
   },
   iconWrap: {
     alignItems: 'center',
-    borderColor: colors.border,
-    borderRadius: radii.md,
+    borderRadius: radii.lg,
     borderWidth: 1,
-    height: 48,
+    height: 52,
     justifyContent: 'center',
-    width: 48,
+    width: 52,
   },
   iconWrapCompact: {
-    borderRadius: radii.sm,
+    borderRadius: radii.md,
     height: 42,
     width: 42,
   },
   content: {
     flex: 1,
-    gap: 2,
+    gap: spacing.xs,
   },
-  description: {
-    marginTop: 1,
+  chevron: {
+    alignItems: 'center',
+    backgroundColor: colors.glass,
+    borderColor: colors.glassBorder,
+    borderRadius: 16,
+    borderWidth: 1,
+    height: 32,
+    justifyContent: 'center',
+    width: 32,
   },
-  meta: {
-    marginTop: 4,
+  metaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  chip: {
+    alignItems: 'center',
+    backgroundColor: colors.glass,
+    borderRadius: radii.pill,
+    flexDirection: 'row',
+    gap: spacing.xs,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
   },
 });

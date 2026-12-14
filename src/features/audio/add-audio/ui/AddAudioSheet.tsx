@@ -1,4 +1,4 @@
-import { ArrowLeft, FileAudio, Mic, Sparkles, UploadCloud } from 'lucide-react-native';
+import { ArrowLeft, FileAudio, Mic, UploadCloud } from 'lucide-react-native';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInUp } from 'react-native-reanimated';
@@ -12,7 +12,7 @@ import {
 } from '@/entities/audio';
 import { normalizeApiError } from '@/shared/api';
 import { formatBytes, formatDuration } from '@/shared/lib';
-import { colors, radii } from '@/shared/theme';
+import { colors, radii, spacing } from '@/shared/theme';
 import { AppText, Button, Card, InlineAlert, SheetModal } from '@/shared/ui';
 
 import { validateSelectedAudio } from '../../config/audio.config';
@@ -260,6 +260,9 @@ export function AddAudioSheet({ visible, projectId, onClose, onCreated }: AddAud
             variant="ghost"
           />
 
+          {/* Sin esto, un error de validación tras grabar no se veía y "no pasaba nada". */}
+          {error ? <InlineAlert message={error} /> : null}
+
           <RecordAudioPanel onComplete={handleRecorded} />
         </Animated.View>
       ) : selected ? (
@@ -327,7 +330,7 @@ export function AddAudioSheet({ visible, projectId, onClose, onCreated }: AddAud
             <View style={styles.actions}>
               <Button
                 fullWidth
-                icon={<Sparkles color={colors.onPrimary} size={17} />}
+                icon={<UploadCloud color={colors.onPrimary} size={17} />}
                 label={uploaded ? 'Reintentar análisis' : 'Subir y analizar'}
                 onPress={() => {
                   void handleConfirm();
@@ -364,7 +367,7 @@ export function AddAudioSheet({ visible, projectId, onClose, onCreated }: AddAud
 
 const styles = StyleSheet.create({
   body: {
-    gap: 14,
+    gap: spacing.lg,
   },
   sourceCard: {
     alignItems: 'center',
@@ -373,7 +376,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.lg,
     borderWidth: 1,
     flexDirection: 'row',
-    gap: 14,
+    gap: spacing.lg,
     padding: 16,
   },
   sourcePressed: {
@@ -389,7 +392,7 @@ const styles = StyleSheet.create({
   },
   sourceText: {
     flex: 1,
-    gap: 3,
+    gap: spacing.xs,
   },
   backAction: {
     alignSelf: 'flex-start',
@@ -400,7 +403,7 @@ const styles = StyleSheet.create({
   summaryRow: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 12,
+    gap: spacing.md,
   },
   summaryIcon: {
     alignItems: 'center',
@@ -412,14 +415,14 @@ const styles = StyleSheet.create({
   },
   summaryText: {
     flex: 1,
-    gap: 3,
+    gap: spacing.xs,
   },
   progressBlock: {
     backgroundColor: colors.surfaceMuted,
     borderColor: colors.border,
     borderRadius: radii.md,
     borderWidth: 1,
-    gap: 9,
+    gap: spacing.sm,
     padding: 14,
   },
   progressHeader: {
@@ -430,7 +433,7 @@ const styles = StyleSheet.create({
   progressLabelRow: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 8,
+    gap: spacing.sm,
   },
   progressTrack: {
     backgroundColor: colors.track,
@@ -444,12 +447,12 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   actions: {
-    gap: 10,
+    gap: spacing.md,
   },
   hintRow: {
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 7,
+    gap: spacing.sm,
     justifyContent: 'center',
   },
   hintText: {

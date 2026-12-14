@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { router } from 'expo-router';
-import { CheckCircle2, Lock, LogIn, Mail, Sparkles } from 'lucide-react-native';
+import { CheckCircle2, Lock, LogIn, Mail, UserPlus } from 'lucide-react-native';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { StyleSheet, View } from 'react-native';
@@ -8,7 +8,7 @@ import Animated, { FadeInUp } from 'react-native-reanimated';
 
 import { useAuth } from '@/entities/user';
 import { getErrorMessage } from '@/shared/api';
-import { colors } from '@/shared/theme';
+import { colors, spacing } from '@/shared/theme';
 import { AppText, Button, Card, InlineAlert, Input } from '@/shared/ui';
 
 import { registerSchema, type RegisterFormValues } from '../model';
@@ -160,7 +160,7 @@ export function RegisterForm() {
 
       <Button
         fullWidth
-        icon={<Sparkles color={colors.onPrimary} size={18} />}
+        icon={<UserPlus color={colors.onPrimary} size={18} />}
         label="Crear cuenta"
         loading={isSubmitting}
         onPress={() => {
@@ -175,14 +175,14 @@ export function RegisterForm() {
 
 const styles = StyleSheet.create({
   form: {
-    gap: 16,
+    gap: spacing.lg,
   },
   submit: {
     marginTop: 4,
   },
   successContainer: {
     alignItems: 'center',
-    gap: 16,
+    gap: spacing.lg,
     paddingVertical: 10,
   },
   successIconWrap: {
@@ -196,7 +196,7 @@ const styles = StyleSheet.create({
     width: 80,
   },
   successTextWrap: {
-    gap: 6,
+    gap: spacing.sm,
     paddingHorizontal: 8,
   },
   successTitle: {

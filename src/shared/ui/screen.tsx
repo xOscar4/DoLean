@@ -22,6 +22,8 @@ interface ScreenProps {
   contentContainerStyle?: StyleProp<ViewStyle>;
   refreshControl?: ReactElement<RefreshControlProps>;
   keyboardShouldPersistTaps?: 'always' | 'never' | 'handled';
+  /** Permite bloquear el scroll vertical mientras un gesto interno (p. ej. arrastrar una nota) está activo. */
+  scrollEnabled?: boolean;
 }
 
 export function Screen({
@@ -32,6 +34,7 @@ export function Screen({
   contentContainerStyle,
   refreshControl,
   keyboardShouldPersistTaps = 'handled',
+  scrollEnabled = true,
 }: ScreenProps) {
   const content = (
     <View
@@ -63,6 +66,7 @@ export function Screen({
               contentContainerStyle={styles.scrollContent}
               keyboardShouldPersistTaps={keyboardShouldPersistTaps}
               refreshControl={refreshControl}
+              scrollEnabled={scrollEnabled}
               showsVerticalScrollIndicator={false}
               style={styles.flex}
             >

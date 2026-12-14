@@ -7,7 +7,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { resendVerificationRequest, useAuth } from '@/entities/user';
 import { normalizeApiError } from '@/shared/api';
-import { colors } from '@/shared/theme';
+import { colors, spacing } from '@/shared/theme';
 import { AppText, Button, InlineAlert, Input } from '@/shared/ui';
 
 import { loginSchema, type LoginFormValues } from '../model';
@@ -185,10 +185,10 @@ export function LoginForm() {
 
 const styles = StyleSheet.create({
   form: {
-    gap: 16,
+    gap: spacing.lg,
   },
   passwordGroup: {
-    gap: 8,
+    gap: spacing.sm,
   },
   forgotPasswordContainer: {
     alignItems: 'flex-end',

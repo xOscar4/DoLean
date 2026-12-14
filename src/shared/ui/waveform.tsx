@@ -18,6 +18,8 @@ interface WaveformProps {
   animated?: boolean;
   barWidth?: number;
   gap?: number;
+  /** Ocupa todo el ancho disponible repartiendo las barras (ignora `gap`). */
+  stretch?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -82,10 +84,18 @@ export function Waveform({
   animated = true,
   barWidth = 4,
   gap = 4,
+  stretch = false,
   style,
 }: WaveformProps) {
   return (
-    <View style={[styles.container, { gap, height }, style]}>
+    <View
+      style={[
+        styles.container,
+        stretch ? styles.stretch : { gap },
+        { height },
+        style,
+      ]}
+    >
       {Array.from({ length: bars }, (_, index) => (
         <WaveBar
           animated={animated}
@@ -106,6 +116,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexDirection: 'row',
     justifyContent: 'center',
+  },
+  stretch: {
+    alignSelf: 'stretch',
+    justifyContent: 'space-between',
   },
   bar: {
     opacity: 0.92,

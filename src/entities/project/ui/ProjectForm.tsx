@@ -3,7 +3,7 @@ import { Check } from 'lucide-react-native';
 import { Controller, useForm } from 'react-hook-form';
 import { View, StyleSheet } from 'react-native';
 
-import { colors } from '@/shared/theme';
+import { colors, spacing } from '@/shared/theme';
 import { Button, InlineAlert, Input } from '@/shared/ui';
 
 import { projectFormSchema, type ProjectFormValues } from '../model/project-form';
@@ -98,6 +98,6 @@ export function ProjectForm({
 
 const styles = StyleSheet.create({
   form: {
-    gap: 16,
+    gap: spacing.lg,
   },
 });
