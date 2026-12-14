@@ -20,15 +20,14 @@ import {
   SlidersHorizontal,
   Sparkles,
   Timer,
+  Trophy,
 } from 'lucide-react-native';
 import { useMemo, useState, type ReactNode } from 'react';
 
 import {
   AnalysisStatusBadge,
   buildPitchPoints,
-  estimateTonality,
   getStartAnalysisErrorMessage,
-  IN_TUNE_CENTS,
   summarizeTuning,
   useAnalysisQuery,
   useAudioFileQuery,
@@ -117,14 +116,60 @@ interface ConfidenceBarProps {
   value: number;
 }
 
+function scoreColor(score: number): string {
+  if (score >= 75) {
+    return colors.success;
+  }
+
+  return score >= 40 ? colors.warning : colors.danger;
+}
+
+interface ScoreCardProps {
+  score: number | null;
+  label: string | null;
+  scoredNotes: number | null;
+}
+
+/** Puntuación 0–100 calculada por el backend (cada nota vale 100 hasta ±10 c y 0 en ±50 c). */
+function ScoreCard({ score, label, scoredNotes }: ScoreCardProps) {
+  const tint = score !== null ? scoreColor(score) : colors.textMuted;
+
+  return (
+    <Card style={styles.scoreCard} variant="highlight">
+      <View style={[styles.scoreRing, { borderColor: tint }]}>
+        <AppText style={{ color: tint }} variant="title">
+          {score !== null ? Math.round(score) : '—'}
+        </AppText>
+        <AppText color={colors.textMuted} variant="caption">
+          / 100
+        </AppText>
+      </View>
+      <View style={styles.scoreText}>
+        <View style={styles.scoreTitleRow}>
+          <Trophy color={tint} size={16} />
+          <AppText variant="bodyStrong">{label ?? 'Sin puntuación'}</AppText>
+        </View>
+        <AppText color={colors.textMuted} variant="caption">
+          {score !== null
+            ? `Puntuación de afinación ponderada por duración${
+                scoredNotes !== null ? ` · ${scoredNotes} ${scoredNotes === 1 ? 'nota' : 'notas'}` : ''
+              }.`
+            : 'El servidor no calculó la puntuación de este análisis (sin notas puntuables o análisis anterior a la actualización).'}
+        </AppText>
+      </View>
+    </Card>
+  );
+}
+
 function ConfidenceBar({ value }: ConfidenceBarProps) {
+  // `key_confidence` es una correlación (−1 a 1); los valores negativos se muestran como 0 %.
   const ratio = Math.max(0, Math.min(1, value));
 
   return (
     <View style={styles.confidenceBlock}>
       <View style={styles.confidenceHeader}>
         <AppText color={colors.textMuted} variant="caption">
-          Confianza de la estimación
+          Confianza de la tonalidad
         </AppText>
         <AppText variant="caption">{Math.round(ratio * 100)}%</AppText>
       </View>
@@ -168,10 +213,6 @@ export function AnalysisPage() {
     [analysis?.notes],
   );
   const tuning = useMemo(() => summarizeTuning(notes), [notes]);
-  const tonality = useMemo(
-    () => (notes.length >= 3 ? estimateTonality(notes) : null),
-    [notes],
-  );
   const pitchPoints = useMemo(() => buildPitchPoints(notes), [notes]);
 
   const duration =
@@ -475,6 +516,12 @@ export function AnalysisPage() {
                 ) : null}
               </Card>
 
+              <ScoreCard
+                label={analysis.scoreLabel}
+                score={analysis.tuningScore}
+                scoredNotes={analysis.scoredNotes}
+              />
+
               <View style={styles.metricsGrid}>
                 <MetricCard
                   icon={<Music2 color={colors.primary} size={17} />}
@@ -482,24 +529,26 @@ export function AnalysisPage() {
                   value={String(tuning.noteCount)}
                 />
                 <MetricCard
-                  hint={`±${IN_TUNE_CENTS} ¢`}
+                  hint="Dentro de ±20 ¢"
                   icon={<Gauge color={colors.success} size={17} />}
-                  label="En afinación"
+                  label="Tiempo afinado"
                   value={
-                    tuning.inTuneRatio !== null
-                      ? `${Math.round(tuning.inTuneRatio * 100)}%`
+                    analysis.inTuneRatio !== null
+                      ? `${Math.round(analysis.inTuneRatio * 100)}%`
                       : '—'
                   }
                 />
                 <MetricCard
                   hint={
-                    tuning.averageAbsCents !== null
-                      ? `Abs. ${Math.round(tuning.averageAbsCents)} ¢`
+                    tuning.averageCents !== null
+                      ? `Tendencia ${formatCents(tuning.averageCents)}`
                       : undefined
                   }
                   icon={<AudioWaveform color={colors.primary} size={17} />}
-                  label="Desviación media"
-                  value={formatCents(tuning.averageCents)}
+                  label="Desvío medio"
+                  value={
+                    analysis.meanAbsCents !== null ? `${Math.round(analysis.meanAbsCents)} ¢` : '—'
+                  }
                 />
                 <MetricCard
                   hint={formatDuration(duration)}
@@ -519,26 +568,22 @@ export function AnalysisPage() {
                     <Sparkles color={colors.primary} size={20} />
                   </View>
                   <View style={styles.tonalityText}>
-                    <AppText variant="bodyStrong">Tonalidad estimada</AppText>
+                    <AppText variant="bodyStrong">Tonalidad detectada</AppText>
                     <AppText color={colors.textMuted} variant="caption">
-                      Calculada en el dispositivo
+                      Calculada por el servidor (perfil de Krumhansl)
                     </AppText>
                   </View>
-                  <AppText variant="title">{tonality?.label ?? '—'}</AppText>
+                  <AppText variant="title">{analysis.keyLabel ?? '—'}</AppText>
                 </View>
 
-                {tonality ? (
-                  <ConfidenceBar value={tonality.confidence} />
+                {analysis.keyLabel && analysis.keyConfidence !== null ? (
+                  <ConfidenceBar value={analysis.keyConfidence} />
                 ) : (
                   <AppText color={colors.textMuted} variant="caption">
-                    Se necesitan al menos 3 notas detectadas para estimar la tonalidad.
+                    No hay una tonalidad concluyente para esta grabación: hacen falta más notas
+                    o una melodía con un centro tonal más claro.
                   </AppText>
                 )}
-
-                <InlineAlert
-                  message="El backend todavía no expone tonalidad. Esta estimación usa el perfil de Krumhansl-Kessler sobre las notas detectadas y puede diferir de un análisis musical formal."
-                  tone="info"
-                />
               </Card>
 
               <View style={styles.section}>
@@ -771,6 +816,29 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 3,
     width: 30,
+  },
+  scoreCard: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 16,
+    padding: 18,
+  },
+  scoreRing: {
+    alignItems: 'center',
+    borderRadius: 44,
+    borderWidth: 4,
+    height: 88,
+    justifyContent: 'center',
+    width: 88,
+  },
+  scoreText: {
+    flex: 1,
+    gap: 4,
+  },
+  scoreTitleRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 6,
   },
   tonalityCard: {
     gap: 13,

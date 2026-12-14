@@ -5,6 +5,8 @@ import type {
   ChangePasswordInput,
   Profile,
   ProfileDto,
+  StorageUsage,
+  StorageUsageDto,
   UpdateProfileInput,
 } from '../model/profile-types';
 
@@ -34,6 +36,19 @@ export async function updateProfile(input: UpdateProfileInput): Promise<Profile>
   });
 
   return mapProfile(data);
+}
+
+/** `GET /users/me/storage`: espacio usado por audios originales y versiones frente a la cuota. */
+export async function fetchStorageUsage(signal?: AbortSignal): Promise<StorageUsage> {
+  const { data } = await apiClient.get<StorageUsageDto>(endpoints.users.storage, { signal });
+  return {
+    usedBytes: data.used_bytes,
+    quotaBytes: data.quota_bytes,
+    availableBytes: data.available_bytes,
+    percent: data.percent,
+    audioFiles: data.audio_files,
+    versions: data.versions,
+  };
 }
 
 /** El backend responde 204 y revoca todos los refresh tokens del usuario. */

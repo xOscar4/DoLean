@@ -8,12 +8,18 @@ import {
   saveCorrectionTracking,
   saveUnconfirmedCorrection,
 } from './correction-tracking-store';
-import type { CorrectionEdit, CorrectionStart, CorrectionTracking } from './types';
+import type {
+  CorrectionMode,
+  CorrectionSettings,
+  CorrectionStart,
+  CorrectionTracking,
+} from './types';
 
 interface CreateCorrectionVariables {
   audioFileId: string;
   analysisId: string;
-  edits: CorrectionEdit[];
+  mode: CorrectionMode;
+  settings: CorrectionSettings;
 }
 
 interface CreateCorrectionResult {
@@ -42,18 +48,23 @@ export function useCreateCorrection() {
     mutationFn: async ({
       audioFileId,
       analysisId,
-      edits,
+      mode,
+      settings,
     }: CreateCorrectionVariables): Promise<CreateCorrectionResult> => {
+      const edits = mode.kind === 'manual' ? mode.edits : [];
+      const auto = mode.kind === 'auto' ? mode.auto : undefined;
+
       await saveUnconfirmedCorrection({
         analysisId,
         audioFileId,
         sentAt: new Date().toISOString(),
         edits,
+        auto,
       });
 
       let start: CorrectionStart;
       try {
-        start = await createCorrection(audioFileId, { analysisId, edits });
+        start = await createCorrection(audioFileId, { analysisId, mode, settings });
       } catch (error) {
         if (isRejectedForSure(error)) {
           await removeUnconfirmedCorrection(analysisId);
@@ -67,7 +78,8 @@ export function useCreateCorrection() {
         correctionRequestId: start.correctionRequestId,
         jobId: start.jobId,
         createdAt: new Date().toISOString(),
-        edits,
+        edits: edits.length > 0 ? edits : undefined,
+        auto,
         workerWakeUrl: start.workerWakeUrl ?? undefined,
       };
 

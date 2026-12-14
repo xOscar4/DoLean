@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import {
   getDeviationTone,
+  toSolfeo,
   type NoteSegment,
 } from '@/entities/audio';
 import { formatCents } from '@/shared/lib';
@@ -37,7 +38,7 @@ export function AnalysisNotesList({ notes, maxItems = 80 }: AnalysisNotesListPro
           style={[styles.row, index < visibleNotes.length - 1 ? styles.rowDivider : null]}
         >
           <View style={styles.noteChip}>
-            <AppText variant="mono">{note.noteName ?? '—'}</AppText>
+            <AppText variant="mono">{toSolfeo(note.noteName) ?? '—'}</AppText>
           </View>
 
           <View style={styles.noteInfo}>

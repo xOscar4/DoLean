@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import {
   CheckCircle2,
@@ -9,12 +10,12 @@ import {
   RotateCcw,
 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { StyleSheet, View } from 'react-native';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 
-import { resetPasswordRequest } from '@/entities/user';
-import { getErrorMessage } from '@/shared/api';
+import { isAuthCode, resetPasswordRequest, verifyResetCodeRequest } from '@/entities/user';
+import { getErrorMessage, normalizeApiError } from '@/shared/api';
 import { colors } from '@/shared/theme';
 import { AppText, Button, Card, InlineAlert, Input } from '@/shared/ui';
 
@@ -23,6 +24,8 @@ import {
   resetPasswordSchema,
   type ResetPasswordFormValues,
 } from '../model';
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function ResetPasswordForm() {
   const params = useLocalSearchParams<{ token?: string; email?: string }>();
@@ -56,7 +59,40 @@ export function ResetPasswordForm() {
     }
   }, [initialToken, setValue]);
 
+  // Comprobación anticipada del código de 6 dígitos (no lo consume): avisa antes de escribir
+  // la nueva contraseña si el código es incorrecto o venció.
+  const watchedEmail = useWatch({ control, name: 'email' });
+  const watchedCode = useWatch({ control, name: 'code' });
+  const normalizedEmail = watchedEmail.trim().toLowerCase();
+  const normalizedCode = watchedCode.trim();
+  const canCheckCode = !fromLink && isAuthCode(normalizedCode) && EMAIL_PATTERN.test(normalizedEmail);
+  const codeQuery = useQuery({
+    queryKey: ['auth', 'reset-code-check', normalizedEmail, normalizedCode],
+    queryFn: () => verifyResetCodeRequest({ email: normalizedEmail, code: normalizedCode }),
+    enabled: canCheckCode,
+    retry: false,
+    staleTime: 60_000,
+    gcTime: 60_000,
+  });
+  const codeError = codeQuery.error ? normalizeApiError(codeQuery.error) : null;
+  // Solo un 400 `invalid_code` (o `valid: false`) es un "no" seguro; otros errores no bloquean.
+  const currentCheck: { state: 'checking' | 'valid' | 'invalid'; message?: string } | null =
+    !canCheckCode
+      ? null
+      : codeQuery.isFetching
+        ? { state: 'checking' }
+        : codeQuery.data
+          ? { state: codeQuery.data.valid ? 'valid' : 'invalid', message: codeQuery.data.message }
+          : codeError?.code === 'invalid_code'
+            ? { state: 'invalid', message: codeError.message }
+            : null;
+  const codeIsInvalid = currentCheck?.state === 'invalid';
+
   const submit = handleSubmit(async (values) => {
+    if (codeIsInvalid) {
+      return;
+    }
+
     setServerError(null);
 
     try {
@@ -160,6 +196,21 @@ export function ResetPasswordForm() {
               />
             )}
           />
+
+          {currentCheck?.state === 'checking' ? (
+            <AppText color={colors.textMuted} variant="caption">
+              Comprobando el código...
+            </AppText>
+          ) : null}
+          {currentCheck?.state === 'valid' ? (
+            <InlineAlert message="Código correcto. Ahora define tu nueva contraseña." tone="success" />
+          ) : null}
+          {codeIsInvalid ? (
+            <InlineAlert
+              message={`${currentCheck?.message ?? 'Código incorrecto o vencido'}. Revisa el correo o pide un código nuevo.`}
+              tone="warning"
+            />
+          ) : null}
         </>
       )}
 
@@ -212,6 +263,7 @@ export function ResetPasswordForm() {
       <InlineAlert message={serverError} />
 
       <Button
+        disabled={codeIsInvalid}
         fullWidth
         icon={<RotateCcw color={colors.onPrimary} size={18} />}
         label="Restablecer contraseña"

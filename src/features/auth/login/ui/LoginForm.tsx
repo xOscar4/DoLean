@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, router } from 'expo-router';
 import { ArrowRight, Lock, Mail } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -12,9 +12,55 @@ import { AppText, Button, InlineAlert, Input } from '@/shared/ui';
 
 import { loginSchema, type LoginFormValues } from '../model';
 
+function formatWait(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  if (minutes === 0) {
+    return `${rest} s`;
+  }
+  return rest === 0 ? `${minutes} min` : `${minutes} min ${rest} s`;
+}
+
+/**
+ * 429 `account_locked`: el backend bloquea la cuenta tras varios intentos fallidos y
+ * envía `Retry-After` en segundos. Se cuenta hacia atrás y se desactiva el botón.
+ */
+function useLockCountdown() {
+  const [lockedUntil, setLockedUntil] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (lockedUntil === null) {
+      return;
+    }
+
+    const interval = setInterval(() => {
+      const current = Date.now();
+      setNow(current);
+      if (current >= lockedUntil) {
+        setLockedUntil(null);
+      }
+    }, 1_000);
+    return () => clearInterval(interval);
+  }, [lockedUntil]);
+
+  const remaining = lockedUntil === null ? 0 : Math.max(0, Math.ceil((lockedUntil - now) / 1_000));
+
+  return {
+    remaining,
+    lock: (seconds: number) => {
+      const current = Date.now();
+      setNow(current);
+      setLockedUntil(current + seconds * 1_000);
+    },
+  };
+}
+
 export function LoginForm() {
   const { signIn } = useAuth();
   const [serverError, setServerError] = useState<string | null>(null);
+  const lockCountdown = useLockCountdown();
+  const isLocked = lockCountdown.remaining > 0;
 
   const {
     control,
@@ -26,6 +72,10 @@ export function LoginForm() {
   });
 
   const submit = handleSubmit(async (values) => {
+    if (isLocked) {
+      return;
+    }
+
     setServerError(null);
 
     try {
@@ -42,7 +92,9 @@ export function LoginForm() {
         });
         return;
       }
-      // Incluye 429 (cuenta bloqueada temporalmente): el backend indica cuántos minutos esperar.
+      if (appError.code === 'account_locked' && appError.retryAfterSeconds) {
+        lockCountdown.lock(appError.retryAfterSeconds);
+      }
       setServerError(appError.message);
     }
   });
@@ -108,11 +160,18 @@ export function LoginForm() {
       </View>
 
       <InlineAlert message={serverError} />
+      {isLocked ? (
+        <InlineAlert
+          message={`Cuenta bloqueada temporalmente. Intenta de nuevo en ${formatWait(lockCountdown.remaining)}.`}
+          tone="warning"
+        />
+      ) : null}
 
       <Button
+        disabled={isLocked}
         fullWidth
         icon={<ArrowRight color={colors.onPrimary} size={18} />}
-        label="Iniciar sesión"
+        label={isLocked ? `Espera ${formatWait(lockCountdown.remaining)}` : 'Iniciar sesión'}
         loading={isSubmitting}
         onPress={() => {
           void submit();

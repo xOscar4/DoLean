@@ -1,12 +1,11 @@
 export {
   buildPitchPoints,
-  estimateTonality,
   getDeviationTone,
   IN_TUNE_CENTS,
   midiToNoteName,
   summarizeTuning,
+  toSolfeo,
   type PitchPoint,
-  type TonalityEstimate,
   type TuningSummary,
 } from './analysis-insights';
 export { getStartAnalysisErrorMessage } from './analysis-errors';
@@ -20,6 +19,7 @@ export {
 export { audioKeys } from './query-keys';
 export { useAnalysisLink } from './use-analysis-link';
 export {
+  useAnalysisKeyQuery,
   useAnalysisQuery,
   useAudioFileQuery,
   useAudioFilesQuery,

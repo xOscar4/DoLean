@@ -2,7 +2,7 @@ import { CalendarDays, Mail, ShieldCheck, type LucideIcon } from 'lucide-react-n
 import { RefreshControl, StyleSheet, View } from 'react-native';
 
 import { useProfileQuery } from '@/entities/user';
-import { LogoutButton } from '@/features/auth/logout';
+import { LogoutAllButton, LogoutButton } from '@/features/auth/logout';
 import { ChangePasswordForm } from '@/features/profile/change-password';
 import { EditProfileForm } from '@/features/profile/edit-profile';
 import { getErrorMessage } from '@/shared/api';
@@ -18,6 +18,8 @@ import {
   SectionHeader,
 } from '@/shared/ui';
 import { PageHeader } from '@/widgets/app-header';
+
+import { StorageCard } from './StorageCard';
 
 interface InfoRowProps {
   icon: LucideIcon;
@@ -106,6 +108,8 @@ export function ProfilePage() {
         </View>
       </Card>
 
+      <StorageCard />
+
       <View style={styles.section}>
         <SectionHeader subtitle="Nombre visible y biografía." title="Editar perfil" />
         <Card>
@@ -120,6 +124,16 @@ export function ProfilePage() {
         />
         <Card>
           <ChangePasswordForm />
+        </Card>
+      </View>
+
+      <View style={styles.section}>
+        <SectionHeader
+          subtitle="Si perdiste un teléfono o entraste desde un equipo ajeno."
+          title="Sesiones"
+        />
+        <Card>
+          <LogoutAllButton />
         </Card>
       </View>
     </Screen>

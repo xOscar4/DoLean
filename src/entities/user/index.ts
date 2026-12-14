@@ -1,14 +1,17 @@
 export {
   changePassword,
   fetchProfile,
+  fetchStorageUsage,
   forgotPasswordRequest,
   loginRequest,
+  logoutAllRequest,
   logoutRequest,
   registerRequest,
   resendVerificationRequest,
   resetPasswordRequest,
   updateProfile,
   verifyEmailRequest,
+  verifyResetCodeRequest,
 } from './api';
 export { AuthProvider, useAuth } from './model/auth-context';
 export {
@@ -19,10 +22,12 @@ export {
   LINK_TOKEN_MIN_LENGTH,
   profileKeys,
   useProfileQuery,
+  useStorageUsageQuery,
 } from './model';
 export type {
   ChangePasswordInput,
   Profile,
+  StorageUsage,
   UpdateProfileInput,
 } from './model';
 export type {

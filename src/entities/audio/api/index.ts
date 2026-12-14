@@ -2,6 +2,7 @@ export {
   deleteAudioFile,
   downloadAudioFile,
   fetchAnalysis,
+  fetchAnalysisKey,
   fetchAnalysisNotes,
   fetchAudioFile,
   fetchAudioFiles,

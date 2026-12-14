@@ -58,6 +58,26 @@ export async function forgotPasswordRequest(
   return data;
 }
 
+/**
+ * `POST /auth/verify-reset-code`: comprueba un código de recuperación **sin consumirlo**.
+ * 200 `{valid: true}` si es correcto; 400 `invalid_code` si es incorrecto o venció.
+ */
+export async function verifyResetCodeRequest(input: {
+  email: string;
+  code: string;
+}): Promise<{ valid: boolean; message: string }> {
+  const { data } = await apiClient.post<{ valid: boolean; message: string }>(
+    endpoints.auth.verifyResetCode,
+    { email: normalizeEmail(input.email), code: input.code.trim() },
+  );
+  return data;
+}
+
+/** `POST /auth/logout-all` (Bearer): revoca todas las sesiones del usuario, en cualquier dispositivo. */
+export async function logoutAllRequest(): Promise<void> {
+  await apiClient.post(endpoints.auth.logoutAll);
+}
+
 export async function resetPasswordRequest(
   input: ResetPasswordInput,
 ): Promise<MessageResponseDto> {

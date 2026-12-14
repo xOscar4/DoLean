@@ -1,4 +1,10 @@
-import { FolderOpen, LayoutDashboard, UserRound, type LucideIcon } from 'lucide-react-native';
+import {
+  FolderOpen,
+  LayoutDashboard,
+  TrendingUp,
+  UserRound,
+  type LucideIcon,
+} from 'lucide-react-native';
 import { forwardRef, useEffect } from 'react';
 import {
   Pressable,
@@ -87,6 +93,9 @@ export function AppTabs() {
         </TabTrigger>
         <TabTrigger asChild href="/projects" name="projects">
           <TabBarItem icon={FolderOpen} label="Proyectos" />
+        </TabTrigger>
+        <TabTrigger asChild href="/progress" name="progress">
+          <TabBarItem icon={TrendingUp} label="Progreso" />
         </TabTrigger>
         <TabTrigger asChild href="/profile" name="profile">
           <TabBarItem icon={UserRound} label="Perfil" />

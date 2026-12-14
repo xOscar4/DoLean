@@ -8,7 +8,12 @@ import {
   setJson,
 } from '@/shared/lib';
 
-import type { CorrectionEdit, CorrectionTracking, UnconfirmedCorrection } from './types';
+import type {
+  AutoCorrection,
+  CorrectionEdit,
+  CorrectionTracking,
+  UnconfirmedCorrection,
+} from './types';
 import { parseWorkerWakeUrl } from './worker-wake-url';
 
 type Listener = (analysisId: string) => void;
@@ -53,6 +58,29 @@ function readEdits(value: unknown): CorrectionEdit[] | undefined {
   return edits.length > 0 ? edits : undefined;
 }
 
+function readAuto(value: unknown): AutoCorrection | undefined {
+  if (!value || typeof value !== 'object') {
+    return undefined;
+  }
+
+  const raw = value as Record<string, unknown>;
+  const scale = raw.scale;
+
+  if (
+    (scale !== 'detected' && scale !== 'chromatic' && scale !== 'custom') ||
+    typeof raw.minShiftCents !== 'number'
+  ) {
+    return undefined;
+  }
+
+  return {
+    scale,
+    minShiftCents: raw.minShiftCents,
+    tonic: isString(raw.tonic) ? raw.tonic : undefined,
+    mode: raw.mode === 'major' || raw.mode === 'minor' ? raw.mode : undefined,
+  };
+}
+
 /** Valida la forma del valor guardado; cualquier dato corrupto se trata como inexistente. */
 function parseTracking(value: unknown, analysisId: string): CorrectionTracking | null {
   if (!value || typeof value !== 'object') {
@@ -78,6 +106,7 @@ function parseTracking(value: unknown, analysisId: string): CorrectionTracking |
     jobId: raw.jobId,
     createdAt: raw.createdAt,
     edits: readEdits(raw.edits),
+    auto: readAuto(raw.auto),
     workerWakeUrl: parseWorkerWakeUrl(raw.workerWakeUrl) ?? undefined,
   };
 }
@@ -155,12 +184,19 @@ function parseUnconfirmed(value: unknown, analysisId: string): UnconfirmedCorrec
 
   const raw = value as Record<string, unknown>;
   const edits = readEdits(raw.edits);
+  const auto = readAuto(raw.auto);
 
-  if (raw.analysisId !== analysisId || !isString(raw.audioFileId) || !isString(raw.sentAt) || !edits) {
+  // Un envío válido es manual (con edits) o automático (con auto).
+  if (
+    raw.analysisId !== analysisId ||
+    !isString(raw.audioFileId) ||
+    !isString(raw.sentAt) ||
+    (!edits && !auto)
+  ) {
     return null;
   }
 
-  return { analysisId, audioFileId: raw.audioFileId, sentAt: raw.sentAt, edits };
+  return { analysisId, audioFileId: raw.audioFileId, sentAt: raw.sentAt, edits: edits ?? [], auto };
 }
 
 export async function getUnconfirmedCorrection(

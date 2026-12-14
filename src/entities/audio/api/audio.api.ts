@@ -7,6 +7,11 @@ import { endpoints } from '@/shared/config';
 import type {
   Analysis,
   AnalysisDto,
+  AnalysisKey,
+  AnalysisKeyDto,
+  AnalysisKeyParams,
+  KeyInfo,
+  KeyInfoDto,
   AnalysisStart,
   AnalysisStartDto,
   AudioFile,
@@ -60,9 +65,48 @@ function mapAnalysis(dto: AnalysisDto): Analysis {
     sampleRate: dto.sample_rate,
     durationSeconds: dto.duration_seconds,
     errorMessage: dto.error_message,
+    tuningScore: dto.tuning_score ?? null,
+    scoreLabel: dto.score_label ?? null,
+    meanAbsCents: dto.mean_abs_cents ?? null,
+    inTuneRatio: dto.in_tune_ratio ?? null,
+    scoredNotes: dto.scored_notes ?? null,
+    keyLabel: dto.key_label ?? null,
+    keyConfidence: dto.key_confidence ?? null,
     notes: Array.isArray(dto.notes) ? dto.notes.map(mapNote) : [],
     createdAt: dto.created_at,
     updatedAt: dto.updated_at,
+  };
+}
+
+function mapKeyInfo(dto: KeyInfoDto): KeyInfo {
+  return {
+    tonic: dto.tonic,
+    mode: dto.mode,
+    label: dto.label,
+    confidence: dto.confidence,
+    scale: Array.isArray(dto.scale) ? dto.scale : [],
+  };
+}
+
+function mapAnalysisKey(dto: AnalysisKeyDto): AnalysisKey {
+  return {
+    analysisId: dto.analysis_id,
+    detected: dto.detected ? mapKeyInfo(dto.detected) : null,
+    used: dto.used ? mapKeyInfo(dto.used) : null,
+    margin: dto.margin,
+    alternatives: Array.isArray(dto.alternatives) ? dto.alternatives.map(mapKeyInfo) : [],
+    histogram: Array.isArray(dto.histogram)
+      ? dto.histogram.map((item) => ({ pitchClass: item.pitch_class, weight: item.weight }))
+      : [],
+    suggestions: Array.isArray(dto.suggestions)
+      ? dto.suggestions.map((item) => ({
+          noteId: item.note_id,
+          targetMidi: item.target_midi,
+          targetNote: item.target_note,
+          shiftCents: item.shift_cents,
+          inScale: item.in_scale,
+        }))
+      : [],
   };
 }
 
@@ -174,6 +218,25 @@ export async function fetchAnalysisNotes(analysisId: string): Promise<NoteSegmen
   );
 
   return Array.isArray(data.items) ? data.items.map(mapNote) : [];
+}
+
+/**
+ * `GET /analyses/{id}/key`: tonalidad detectada, histograma y nota objetivo sugerida por nota
+ * según la escala elegida (`detected`, `chromatic` o `custom` con `tonic` y `mode`).
+ */
+export async function fetchAnalysisKey(
+  analysisId: string,
+  params: AnalysisKeyParams,
+  signal?: AbortSignal,
+): Promise<AnalysisKey> {
+  const { data } = await apiClient.get<AnalysisKeyDto>(endpoints.analyses.key(analysisId), {
+    signal,
+    params:
+      params.scale === 'custom'
+        ? { scale: params.scale, tonic: params.tonic, mode: params.mode }
+        : { scale: params.scale },
+  });
+  return mapAnalysisKey(data);
 }
 
 export async function fetchProcessingJob(jobId: string): Promise<ProcessingJob> {

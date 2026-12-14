@@ -6,6 +6,7 @@ export { Input } from './input';
 export { ConfirmDialog, SheetModal } from './modal';
 export { Screen } from './screen';
 export { SectionHeader } from './section-header';
+export { SegmentedControl, type SegmentedOption } from './segmented-control';
 export {
   EmptyState,
   ErrorState,

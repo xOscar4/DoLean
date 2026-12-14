@@ -70,6 +70,17 @@ export interface AnalysisDto {
   sample_rate: number | null;
   duration_seconds: number | null;
   error_message: string | null;
+  // Puntuación y tonalidad calculadas por el backend. Opcionales: un servidor anterior
+  // a la migración 0006/0007 no los envía y la UI debe mostrar "—".
+  tuning_score?: number | null;
+  score_label?: string | null;
+  mean_abs_cents?: number | null;
+  in_tune_ratio?: number | null;
+  scored_notes?: number | null;
+  key_tonic?: string | null;
+  key_mode?: string | null;
+  key_label?: string | null;
+  key_confidence?: number | null;
   notes: NoteSegmentDto[];
   created_at: string;
   updated_at: string;
@@ -82,9 +93,101 @@ export interface Analysis {
   sampleRate: number | null;
   durationSeconds: number | null;
   errorMessage: string | null;
+  /** 0–100, ponderada por duración (backend). */
+  tuningScore: number | null;
+  /** Excelente, Muy bien, Bien, Regular o Por mejorar. */
+  scoreLabel: string | null;
+  meanAbsCents: number | null;
+  /** Fracción del TIEMPO con |desviación| <= 20 cents (0–1). */
+  inTuneRatio: number | null;
+  scoredNotes: number | null;
+  /** Tonalidad en español, p. ej. "Re menor". */
+  keyLabel: string | null;
+  /** Correlación con el perfil de Krumhansl (−1 a 1). */
+  keyConfidence: number | null;
   notes: NoteSegment[];
   createdAt: string;
   updatedAt: string;
+}
+
+// --- Tonalidad y sugerencias: GET /analyses/{id}/key ---
+
+export type KeyScaleOption = 'detected' | 'chromatic' | 'custom';
+export type KeyMode = 'major' | 'minor';
+
+export interface KeyInfoDto {
+  tonic: string;
+  mode: string;
+  label: string;
+  confidence: number;
+  scale: string[];
+}
+
+export interface PitchClassWeightDto {
+  pitch_class: string;
+  weight: number;
+}
+
+export interface NoteTargetSuggestionDto {
+  note_id: string;
+  segment_index: number;
+  start_time: number;
+  end_time: number;
+  detected_midi: number;
+  note_name: string | null;
+  deviation_cents: number | null;
+  target_midi: number;
+  target_note: string;
+  shift_cents: number;
+  in_scale: boolean;
+}
+
+export interface AnalysisKeyDto {
+  analysis_id: string;
+  detected: KeyInfoDto | null;
+  used: KeyInfoDto | null;
+  margin: number | null;
+  alternatives: KeyInfoDto[];
+  histogram: PitchClassWeightDto[];
+  suggestions: NoteTargetSuggestionDto[];
+}
+
+export interface KeyInfo {
+  tonic: string;
+  mode: string;
+  label: string;
+  confidence: number;
+  scale: string[];
+}
+
+export interface PitchClassWeight {
+  pitchClass: string;
+  weight: number;
+}
+
+export interface NoteTargetSuggestion {
+  noteId: string;
+  targetMidi: number;
+  targetNote: string;
+  shiftCents: number;
+  inScale: boolean;
+}
+
+export interface AnalysisKey {
+  analysisId: string;
+  detected: KeyInfo | null;
+  /** Escala aplicada a las sugerencias; `null` = cromática. */
+  used: KeyInfo | null;
+  margin: number | null;
+  alternatives: KeyInfo[];
+  histogram: PitchClassWeight[];
+  suggestions: NoteTargetSuggestion[];
+}
+
+export interface AnalysisKeyParams {
+  scale: KeyScaleOption;
+  tonic?: string;
+  mode?: KeyMode;
 }
 
 export interface AnalysisStartDto {

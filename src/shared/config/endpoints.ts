@@ -8,10 +8,14 @@ export const endpoints = {
     resetPassword: '/auth/reset-password',
     verifyEmail: '/auth/verify-email',
     resendVerification: '/auth/resend-verification',
+    verifyResetCode: '/auth/verify-reset-code',
+    logoutAll: '/auth/logout-all',
   },
   users: {
     me: '/users/me',
     password: '/users/me/password',
+    progress: '/users/me/progress',
+    storage: '/users/me/storage',
   },
   projects: {
     list: '/projects',
@@ -28,6 +32,7 @@ export const endpoints = {
   analyses: {
     detail: (analysisId: string) => `/analyses/${analysisId}`,
     notes: (analysisId: string) => `/analyses/${analysisId}/notes`,
+    key: (analysisId: string) => `/analyses/${analysisId}/key`,
   },
   jobs: {
     detail: (jobId: string) => `/jobs/${jobId}`,

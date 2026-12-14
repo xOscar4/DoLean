@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   deleteAudioFile,
   fetchAnalysis,
+  fetchAnalysisKey,
   fetchAudioFile,
   fetchAudioFiles,
   fetchProcessingJob,
@@ -12,6 +13,7 @@ import {
 import { removeAnalysisLink, setAnalysisLink } from './analysis-link-store';
 import { audioKeys } from './query-keys';
 import type {
+  AnalysisKeyParams,
   AudioFile,
   AudioUploadProgress,
   ProcessingStatus,
@@ -48,6 +50,20 @@ export function useAnalysisQuery(analysisId?: string | null) {
     staleTime: 0,
     refetchInterval: (query) =>
       isActiveStatus(query.state.data?.status) ? 2_000 : false,
+  });
+}
+
+/** Tonalidad y sugerencias del servidor. Solo tiene sentido con un análisis `completed`. */
+export function useAnalysisKeyQuery(
+  analysisId: string | null | undefined,
+  params: AnalysisKeyParams,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: audioKeys.key(analysisId ?? 'unknown', params.scale, params.tonic, params.mode),
+    queryFn: ({ signal }) => fetchAnalysisKey(analysisId as string, params, signal),
+    enabled: Boolean(analysisId) && enabled,
+    staleTime: 5 * 60_000,
   });
 }
 

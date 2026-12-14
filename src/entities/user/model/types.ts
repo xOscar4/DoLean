@@ -61,4 +61,6 @@ export interface AuthContextValue {
   signUp: (email: string, password: string) => Promise<RegisterResponseDto>;
   verifyEmail: (input: VerifyEmailInput) => Promise<void>;
   signOut: () => Promise<void>;
+  /** Revoca todas las sesiones (todos los dispositivos) y después cierra la local. Lanza si el servidor falla. */
+  signOutEverywhere: () => Promise<void>;
 }

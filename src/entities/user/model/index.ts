@@ -18,10 +18,11 @@ export type {
   ChangePasswordInput,
   Profile,
   ProfileDto,
+  StorageUsage,
   UpdateProfileInput,
 } from './profile-types';
 export { profileKeys } from './query-keys';
-export { useProfileQuery } from './use-profile';
+export { useProfileQuery, useStorageUsageQuery } from './use-profile';
 export {
   getStoredUser,
   mapUserSummary,

@@ -4,6 +4,7 @@ export { DashboardPage } from './dashboard';
 export { ForgotPasswordPage } from './forgot-password';
 export { LoginPage } from './login';
 export { ProfilePage } from './profile';
+export { ProgressPage } from './progress';
 export { ProjectDetailPage } from './project-detail';
 export { ProjectsPage } from './projects';
 export { RegisterPage } from './register';

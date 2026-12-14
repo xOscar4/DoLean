@@ -14,13 +14,33 @@ import type {
 import { parseWorkerWakeUrl } from '../model/worker-wake-url';
 
 function toRequestDto(input: CreateCorrectionInput): CreateCorrectionRequestDto {
-  return {
+  const { mode, settings } = input;
+  const common = {
     analysis_id: input.analysisId,
-    edits: input.edits.map((edit) => ({
+    strength: settings.strength,
+    transition_ms: settings.transitionMs,
+    retune_speed_ms: settings.retuneSpeedMs,
+    humanize: settings.humanize,
+    output_format: 'wav' as const,
+  };
+
+  if (mode.kind === 'auto') {
+    return {
+      ...common,
+      auto: {
+        scale: mode.auto.scale,
+        ...(mode.auto.scale === 'custom' ? { tonic: mode.auto.tonic, mode: mode.auto.mode } : {}),
+        min_shift_cents: mode.auto.minShiftCents,
+      },
+    };
+  }
+
+  return {
+    ...common,
+    edits: mode.edits.map((edit) => ({
       note_id: edit.noteId,
       target_midi: edit.targetMidi,
     })),
-    output_format: 'wav',
   };
 }
 

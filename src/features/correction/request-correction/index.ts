@@ -17,5 +17,7 @@ export {
   type BuildEditsResult,
   type CorrectionSelection,
 } from './model/build-edits';
+export { AutoCorrectionPanel } from './ui/AutoCorrectionPanel';
 export { CorrectionProgress } from './ui/CorrectionProgress';
+export { CorrectionSettingsPanel } from './ui/CorrectionSettingsPanel';
 export { NoteSelectionList } from './ui/NoteSelectionList';

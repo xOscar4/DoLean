@@ -33,3 +33,24 @@ export interface ChangePasswordInput {
   currentPassword: string;
   newPassword: string;
 }
+
+/** Respuesta de `GET /users/me/storage`. */
+export interface StorageUsageDto {
+  used_bytes: number;
+  quota_bytes: number;
+  available_bytes: number;
+  /** 0–100. */
+  percent: number;
+  audio_files: number;
+  versions: number;
+}
+
+export interface StorageUsage {
+  usedBytes: number;
+  quotaBytes: number;
+  availableBytes: number;
+  /** 0–100. */
+  percent: number;
+  audioFiles: number;
+  versions: number;
+}

@@ -7,7 +7,9 @@ import {
   Play,
   RotateCcw,
   Search,
+  SlidersHorizontal,
   Sparkles,
+  Wand2,
 } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
@@ -19,19 +21,24 @@ import {
   type ProcessingJob,
 } from '@/entities/audio';
 import {
+  DEFAULT_CORRECTION_SETTINGS,
   removeCorrectionTracking,
   useCheckUnconfirmedCorrection,
   useCorrectionTracking,
   useCreateCorrection,
   useInvalidateCorrectionVersions,
   useWorkerWake,
+  type AutoCorrection,
   type CorrectionJobStatus,
+  type CorrectionSettings,
   type CorrectionTracking,
 } from '@/entities/correction';
 import {
+  AutoCorrectionPanel,
   buildDefaultSelection,
   buildEdits,
   CorrectionProgress,
+  CorrectionSettingsPanel,
   getCorrectableNotes,
   isOutOfTune,
   MAX_CORRECTION_EDITS,
@@ -52,6 +59,7 @@ import {
   LoadingState,
   Screen,
   SectionHeader,
+  SegmentedControl,
 } from '@/shared/ui';
 import { PageHeader } from '@/widgets/app-header';
 
@@ -63,6 +71,25 @@ const CLOCK_TICK_MS = 10_000;
 
 const NO_CANCEL_MESSAGE =
   'Esto no cancela el procesamiento en el servidor; DoLean no ofrece cancelar una corrección iniciada.';
+
+type FormMode = 'auto' | 'manual';
+
+const MODE_OPTIONS = [
+  { value: 'auto', label: 'Automática' },
+  { value: 'manual', label: 'Manual' },
+] as const;
+
+const DEFAULT_AUTO: AutoCorrection = { scale: 'detected', minShiftCents: 10 };
+
+/** Resumen corto de lo que se pidió, para el seguimiento y los envíos sin confirmar. */
+function describeRequest(edits: readonly unknown[] | undefined, auto: AutoCorrection | undefined): string {
+  if (auto) {
+    return auto.scale === 'chromatic' ? 'Automática · cromática' : 'Automática · tonalidad detectada';
+  }
+
+  const count = edits?.length ?? 0;
+  return count > 0 ? `${count} ${count === 1 ? 'nota' : 'notas'}` : '';
+}
 
 interface PausedSnapshot {
   jobId: string;
@@ -181,6 +208,9 @@ export function CorrectionPage() {
   const canForget = isQueued && queuedFor > STALL_FORGET_MS;
 
   // --- Formulario ---
+  const [formMode, setFormMode] = useState<FormMode>('auto');
+  const [autoConfig, setAutoConfig] = useState<AutoCorrection>(DEFAULT_AUTO);
+  const [settings, setSettings] = useState<CorrectionSettings>(DEFAULT_CORRECTION_SETTINGS);
   const [selection, setSelection] = useState<CorrectionSelection | null>(null);
   const correctableNotes = useMemo(
     () => getCorrectableNotes(analysis?.notes ?? []),
@@ -209,8 +239,13 @@ export function CorrectionPage() {
     createCorrection.isPending ||
     createCorrection.isSuccess;
 
+  const canSubmit = formMode === 'auto' || validation.ok;
+  // 422 `nothing_to_correct`: "ya está afinado con esa escala". No es un fallo.
+  const submitError = createCorrection.isError ? normalizeApiError(createCorrection.error) : null;
+  const nothingToCorrect = submitError?.code === 'nothing_to_correct';
+
   const handleSubmit = () => {
-    if (submitLocked || !analysis || analysis.status !== 'completed' || !validation.ok) {
+    if (submitLocked || !analysis || analysis.status !== 'completed' || !canSubmit) {
       return;
     }
 
@@ -218,11 +253,24 @@ export function CorrectionPage() {
     createCorrection.mutate({
       audioFileId: analysis.audioFileId,
       analysisId: analysis.id,
-      edits: validation.edits,
+      mode:
+        formMode === 'auto'
+          ? { kind: 'auto', auto: autoConfig }
+          : { kind: 'manual', edits: validation.ok ? validation.edits : [] },
+      settings,
     });
   };
 
-  const returnToForm = async (nextSelection: CorrectionSelection | null) => {
+  const returnToForm = async (
+    nextSelection: CorrectionSelection | null,
+    previousAuto?: AutoCorrection,
+  ) => {
+    if (previousAuto) {
+      setFormMode('auto');
+      setAutoConfig(previousAuto);
+    } else if (nextSelection) {
+      setFormMode('manual');
+    }
     setSelection(nextSelection);
     setPausedSnapshot(null);
     createCorrection.reset();
@@ -238,7 +286,7 @@ export function CorrectionPage() {
   };
 
   const retryWithPreviousSelection = () => {
-    void returnToForm(selectionFromPrevious(tracking?.edits));
+    void returnToForm(selectionFromPrevious(tracking?.edits), tracking?.auto);
   };
 
   const confirmResend = () => {
@@ -251,7 +299,7 @@ export function CorrectionPage() {
           text: 'Volver a enviar',
           style: 'destructive',
           onPress: () => {
-            void returnToForm(selectionFromPrevious(unconfirmed?.edits));
+            void returnToForm(selectionFromPrevious(unconfirmed?.edits), unconfirmed?.auto);
           },
         },
       ],
@@ -294,7 +342,7 @@ export function CorrectionPage() {
       return null;
     }
 
-    const editCount = tracking.edits?.length;
+    const requestSummary = describeRequest(tracking.edits, tracking.auto);
 
     return (
       <>
@@ -310,7 +358,7 @@ export function CorrectionPage() {
 
           <AppText color={colors.textMuted} variant="caption">
             Solicitada {formatRelativeDate(tracking.createdAt)}
-            {editCount ? ` · ${editCount} ${editCount === 1 ? 'nota' : 'notas'}` : ''}
+            {requestSummary ? ` · ${requestSummary}` : ''}
           </AppText>
 
           <CorrectionProgress
@@ -449,8 +497,8 @@ export function CorrectionPage() {
         <Card style={styles.card} variant="surface">
           <AppText variant="bodyStrong">No sabemos si el servidor recibió tu solicitud</AppText>
           <AppText color={colors.textMuted} variant="caption">
-            Enviada {formatRelativeDate(unconfirmed.sentAt)} · {unconfirmed.edits.length}{' '}
-            {unconfirmed.edits.length === 1 ? 'nota' : 'notas'}. La conexión falló antes de
+            Enviada {formatRelativeDate(unconfirmed.sentAt)} ·{' '}
+            {describeRequest(unconfirmed.edits, unconfirmed.auto)}. La conexión falló antes de
             recibir la confirmación, así que la corrección pudo haberse creado igualmente. Para no
             duplicarla, comprueba primero el servidor.
           </AppText>
@@ -577,62 +625,122 @@ export function CorrectionPage() {
     }
 
     const selectedCount = Object.keys(currentSelection).length;
+    const isManual = formMode === 'manual';
+    const submitLabel = isManual
+      ? selectedCount > 0
+        ? `Solicitar corrección (${selectedCount})`
+        : 'Solicitar corrección'
+      : 'Corregir automáticamente';
 
     return (
       <>
         <Card style={styles.card} variant="highlight">
           <View style={styles.cardHeader}>
             <View style={styles.headerIcon}>
-              <Sparkles color={colors.primary} size={18} />
+              {isManual ? (
+                <Sparkles color={colors.primary} size={18} />
+              ) : (
+                <Wand2 color={colors.primary} size={18} />
+              )}
             </View>
             <AppText style={styles.flex} variant="bodyStrong">
-              Elige las notas y su semitono objetivo
+              {isManual ? 'Elige las notas y su semitono objetivo' : 'Corrección automática por escala'}
             </AppText>
           </View>
+          <SegmentedControl
+            accessibilityLabel="Modo de corrección"
+            disabled={createCorrection.isPending}
+            onChange={(next) => {
+              setFormMode(next);
+              createCorrection.reset();
+            }}
+            options={MODE_OPTIONS}
+            value={formMode}
+          />
           <AppText color={colors.textMuted} variant="caption">
-            Por defecto se seleccionan las notas con más de ±{IN_TUNE_CENTS} ¢ de desviación y se propone el
-            semitono temperado más cercano. Usa − / + para cambiar el objetivo. El servidor
-            genera una nueva versión WAV; el audio original no se modifica.
+            {isManual
+              ? `Por defecto se seleccionan las notas con más de ±${IN_TUNE_CENTS} ¢ de desviación y se propone el semitono temperado más cercano. Usa − / + para cambiar el objetivo.`
+              : 'El servidor decide el objetivo de cada nota según la escala elegida. No tienes que seleccionar notas.'}{' '}
+            Se genera una nueva versión WAV; el audio original no se modifica.
           </AppText>
         </Card>
 
-        {outOfTuneCount > MAX_CORRECTION_EDITS && selection === null ? (
-          <InlineAlert
-            message={`Hay ${outOfTuneCount} notas desafinadas. Cada solicitud admite como máximo ${MAX_CORRECTION_EDITS}: se seleccionaron las primeras en orden temporal.`}
-            tone="info"
-          />
-        ) : null}
+        {isManual ? (
+          <>
+            {outOfTuneCount > MAX_CORRECTION_EDITS && selection === null ? (
+              <InlineAlert
+                message={`Hay ${outOfTuneCount} notas desafinadas. Cada solicitud admite como máximo ${MAX_CORRECTION_EDITS}: se seleccionaron las primeras en orden temporal. Para corregirlas todas, usa el modo automático.`}
+                tone="info"
+              />
+            ) : null}
+
+            <View style={styles.section}>
+              <SectionHeader
+                subtitle={`${correctableNotes.length} ${
+                  correctableNotes.length === 1 ? 'nota con tono detectado' : 'notas con tono detectado'
+                }`}
+                title="Notas"
+              />
+              <Card style={styles.card} variant="surface">
+                <NoteSelectionList
+                  disabled={createCorrection.isPending}
+                  notes={correctableNotes}
+                  onSelectionChange={setSelection}
+                  selection={currentSelection}
+                />
+              </Card>
+            </View>
+          </>
+        ) : (
+          <Card style={styles.card} variant="surface">
+            <AutoCorrectionPanel
+              analysisId={analysis.id}
+              disabled={createCorrection.isPending}
+              onChange={(next) => {
+                setAutoConfig(next);
+                createCorrection.reset();
+              }}
+              value={autoConfig}
+            />
+          </Card>
+        )}
 
         <View style={styles.section}>
-          <SectionHeader
-            subtitle={`${correctableNotes.length} ${
-              correctableNotes.length === 1 ? 'nota con tono detectado' : 'notas con tono detectado'
-            }`}
-            title="Notas"
-          />
+          <SectionHeader subtitle="Cómo suena la corrección" title="Ajustes" />
           <Card style={styles.card} variant="surface">
-            <NoteSelectionList
+            <View style={styles.cardHeader}>
+              <SlidersHorizontal color={colors.textMuted} size={16} />
+              <AppText color={colors.textMuted} style={styles.flex} variant="caption">
+                Los valores por defecto (100 %, normal, natural, sin humanizar) dan una corrección
+                completa que conserva el vibrato.
+              </AppText>
+            </View>
+            <CorrectionSettingsPanel
               disabled={createCorrection.isPending}
-              notes={correctableNotes}
-              onSelectionChange={setSelection}
-              selection={currentSelection}
+              onChange={setSettings}
+              value={settings}
             />
           </Card>
         </View>
 
-        {!validation.ok ? <InlineAlert message={validation.reason} tone="warning" /> : null}
-        {createCorrection.isError ? (
-          <InlineAlert message={getErrorMessage(createCorrection.error)} />
+        {isManual && !validation.ok ? (
+          <InlineAlert message={validation.reason} tone="warning" />
+        ) : null}
+        {submitError ? (
+          <InlineAlert
+            message={
+              nothingToCorrect
+                ? `¡Nada que corregir! ${submitError.message}.`
+                : submitError.message
+            }
+            tone={nothingToCorrect ? 'success' : 'danger'}
+          />
         ) : null}
 
         <Button
-          disabled={submitLocked || !validation.ok}
+          disabled={submitLocked || !canSubmit}
           fullWidth
-          label={
-            selectedCount > 0
-              ? `Solicitar corrección (${selectedCount})`
-              : 'Solicitar corrección'
-          }
+          label={submitLabel}
           loading={createCorrection.isPending}
           onPress={handleSubmit}
         />

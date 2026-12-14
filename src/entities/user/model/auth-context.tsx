@@ -29,6 +29,7 @@ import {
 import {
   fetchProfile,
   loginRequest,
+  logoutAllRequest,
   logoutRequest,
   registerRequest,
   verifyEmailRequest,
@@ -219,6 +220,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [queryClient]);
 
+  const signOutEverywhere = useCallback(async () => {
+    // Primero el servidor (necesita el access token vigente). Si falla, se lanza el error y la
+    // sesión local sigue abierta: así el usuario sabe que las otras sesiones no se cerraron.
+    await logoutAllRequest();
+    await signOut();
+  }, [signOut]);
+
   const value = useMemo<AuthContextValue>(
     () => ({
       status,
@@ -228,8 +236,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signUp,
       verifyEmail,
       signOut,
+      signOutEverywhere,
     }),
-    [signIn, signOut, signUp, status, user, verifyEmail],
+    [signIn, signOut, signOutEverywhere, signUp, status, user, verifyEmail],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

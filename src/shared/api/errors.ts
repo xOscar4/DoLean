@@ -12,6 +12,7 @@ interface AppErrorOptions {
   code?: string;
   status?: number;
   details?: unknown;
+  retryAfterSeconds?: number;
 }
 
 export class AppError extends Error {
@@ -21,13 +22,22 @@ export class AppError extends Error {
 
   readonly details?: unknown;
 
+  /** Cabecera `Retry-After` (segundos), p. ej. en 429 `account_locked`. */
+  readonly retryAfterSeconds?: number;
+
   constructor(message: string, options: AppErrorOptions = {}) {
     super(message);
     this.name = 'AppError';
     this.code = options.code ?? 'unexpected_error';
     this.status = options.status;
     this.details = options.details;
+    this.retryAfterSeconds = options.retryAfterSeconds;
   }
+}
+
+function readRetryAfter(value: unknown): number | undefined {
+  const seconds = typeof value === 'string' || typeof value === 'number' ? Number(value) : Number.NaN;
+  return Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : undefined;
 }
 
 const NETWORK_MESSAGE =
@@ -124,11 +134,17 @@ export function normalizeApiError(error: unknown): AppError {
     const status = error.response?.status;
     const envelope = readEnvelope(error.response?.data);
     const backendMessage = envelope.error?.message?.trim();
+    // El backend también envía el código en la cabecera `X-Error-Code` (útil si el cuerpo no es JSON).
+    const headerCode = error.response?.headers?.['x-error-code'];
 
     return new AppError(backendMessage && backendMessage.length > 0 ? backendMessage : fallbackMessage(status), {
-      code: envelope.error?.code ?? (status ? `http_${status}` : 'network_error'),
+      code:
+        envelope.error?.code ??
+        (typeof headerCode === 'string' && headerCode.length > 0 ? headerCode : undefined) ??
+        (status ? `http_${status}` : 'network_error'),
       status,
       details: envelope.error?.details ?? error.response?.data,
+      retryAfterSeconds: readRetryAfter(error.response?.headers?.['retry-after']),
     });
   }
 
